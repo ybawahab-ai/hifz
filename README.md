@@ -1,5 +1,7 @@
 # Hifz: Juz 30
 
+Live: https://ybawahab-ai.github.io/hifz/
+
 A small web app to memorize Juz 30 of the Quran (Hafs) and keep it. Learn a few ayat at night, recite them the next morning before seeing them, then review at 3, 7, 14 and 30 days.
 
 Plain static files, no accounts. Progress stays on the phone (localStorage plus an IndexedDB copy).
