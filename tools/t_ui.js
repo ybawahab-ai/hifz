@@ -1,5 +1,5 @@
 const {chromium}=require('/root/qa/node_modules/playwright-core');const http=require('http'),fs=require('fs'),P=require('path');
-const ROOT='/root/quran/site',SH='/root/quran/shots';fs.mkdirSync(SH,{recursive:true});
+let ROOT=process.env.ROOT||'/root/quran/site';exports.root=r=>{ROOT=r},SH='/root/quran/shots';fs.mkdirSync(SH,{recursive:true});
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.png':'image/png'};
 const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=ROOT+p;if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[P.extname(f)]||'text/plain'});r.end(fs.readFileSync(f))}).listen(+process.env.P||8123);
 // 0.6s silent wav

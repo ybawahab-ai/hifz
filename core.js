@@ -46,20 +46,23 @@ function clean(x) {
   o.rep = int(st.rep, 1, 7, 3); o.turn = st.turn !== false; o.mean = ["words", "full", "off"].includes(st.mean) ? st.mean : "words";
   o.font = int(st.font, 22, 46, 30); o.voice = st.voice !== false; o.sound = st.sound === true; o.strict = st.strict !== false; o.ready = st.ready === true; o.theme = ["auto", "light", "dark"].includes(st.theme) ? st.theme : "auto";
   o.rate = st.rate === 0.8 ? 0.8 : 1;
-  const seen = {};
+  const seen = {}, ids = new Set();                 // a portion keeps its number: a saved session refers to it
   (Array.isArray(x.ch) ? x.ch : []).forEach(c => {
     if (!c || !BY[c.s] || !Number.isInteger(c.a) || !Number.isInteger(c.b) || c.a < 1 || c.b > len(c.s) || c.a > c.b) return;
     for (let i = c.a; i <= c.b; i++) if (seen[c.s + ":" + i]) return;
     for (let i = c.a; i <= c.b; i++) seen[c.s + ":" + i] = 1;
-    f.ch.push({ id: f.id++, s: c.s, a: c.a, b: c.b, box: int(c.box, 0, 5, 0), due: int(c.due, 1, 1e6, 1), last: int(c.last, 0, 1e6, 0), born: int(c.born, 0, 1e6, 0), src: c.src === "known" ? "known" : "new", n: int(c.n, 0, 1e6, 0) });
+    let id = c.id; if (!Number.isInteger(id) || id < 1 || id > 1e9 || ids.has(id)) id = 0; if (id) ids.add(id);
+    f.ch.push({ id, s: c.s, a: c.a, b: c.b, box: int(c.box, 0, 5, 0), due: int(c.due, 1, 1e6, 1), last: int(c.last, 0, 1e6, 0), born: int(c.born, 0, 1e6, 0), src: c.src === "known" ? "known" : "new", n: int(c.n, 0, 1e6, 0) });
   });
+  f.id = Math.max(1, ...ids.size ? [Math.max(...ids) + 1] : []); f.ch.forEach(c => { if (!c.id) c.id = f.id++; });
   Object.entries(x.whole || {}).forEach(([k, w]) => { if (BY[k] && w) f.whole[k] = { box: int(w.box, 0, 5, 0), due: int(w.due, 1, 1e6, 1), last: int(w.last, 0, 1e6, 0) }; });
   Object.entries(x.weak || {}).forEach(([k, v]) => { const [s, a] = k.split(":").map(Number); if (BY[s] && a >= 1 && a <= len(s) && v > 0) f.weak[k] = Math.min(9, Math.round(v)) || 1; });
   Object.entries(x.days || {}).forEach(([k, v]) => { if (/^\d+$/.test(k) && v && typeof v === "object") f.days[k] = { n: int(v.n, 0, 999, 0), r: int(v.r, 0, 9999, 0), p: Array.isArray(v.p) ? v.p.filter(z => typeof z === "string").slice(0, 9) : [] }; });
   Object.keys(x.asked || {}).forEach(k => { if (BY[k]) f.asked[k] = 1; });
   f.next = BY[x.next] ? +x.next : null;
   if (x.adj && BY[x.adj.s]) f.adj = { d: x.adj.d | 0, s: x.adj.s, a: x.adj.a | 0, b: x.adj.b | 0 };
-  if (x.cur && Array.isArray(x.cur.steps) && x.cur.s && BY[x.cur.s]) f.cur = x.cur;
+  if (x.cur && Array.isArray(x.cur.steps) && x.cur.s && BY[x.cur.s]) { f.cur = x.cur;     // point the saved recitations at the portions they cover
+    x.cur.steps.forEach(z => { const it = z && z.it; if (it) it.ids = f.ch.filter(c => c.s === it.s && c.a >= it.a && c.b <= it.b).map(c => c.id); }); }
   f.setup = !!x.setup; f.sim = { n: int(x.sim && x.sim.n, 0, 1e6, 0), ok: int(x.sim && x.sim.ok, 0, 1e6, 0) }; f.at = +x.at || 0;
   return f;
 }
@@ -113,11 +116,25 @@ function portionsLeft(S) {
 /* ---- reviews ---- */
 function dueList(S, today) {
   const l = [];
-  S.ch.forEach(c => { if (c.due <= today) l.push({ s: c.s, a: c.a, b: c.b, ids: [c.id], whole: false, morning: c.src === "new" && c.n === 0, due: c.due }); });
-  Object.entries(S.whole).forEach(([k, w]) => { const s = +k; if (w.due <= today && done(S, s)) l.push({ s, a: 1, b: len(s), ids: S.ch.filter(c => c.s === s).map(c => c.id), whole: true, morning: false, due: w.due }); });
+  S.ch.forEach(c => { if (c.due <= today) l.push({ s: c.s, a: c.a, b: c.b, ids: [c.id], whole: false, morning: c.src === "new" && c.n === 0, due: c.due, late: (today - c.due + 1) / IV[c.box] }); });
+  Object.entries(S.whole).forEach(([k, w]) => { const s = +k; if (w.due <= today && done(S, s)) l.push({ s, a: 1, b: len(s), ids: S.ch.filter(c => c.s === s).map(c => c.id), whole: true, morning: false, due: w.due, late: (today - w.due + 1) / IV[w.box] }); });
   /* a whole-surah recitation covers its portions due the same day, unless one is last night's */
   const w = new Set(l.filter(x => x.whole).map(x => x.s));
-  return l.filter(x => x.whole || x.morning || !w.has(x.s)).sort((x, y) => (y.morning - x.morning) || (x.due - y.due) || (y.s - x.s) || (x.a - y.a));
+  return l.filter(x => x.whole || x.morning || !w.has(x.s)).sort((x, y) => (y.morning - x.morning) || (y.late - x.late) || (x.due - y.due) || (y.s - x.s) || (x.a - y.a));
+}
+/* What to recite today when a lot is due: the most urgent first, about DAILY ayat, the rest waits. */
+const DAILY = 45;
+function queue(S, today, more) {
+  const l = dueList(S, today), d = S.days[today], room = more ? DAILY : DAILY - (d ? d.r : 0), out = []; let n = 0;
+  for (const x of l) { const k = x.b - x.a + 1; if (!x.morning && n + k > room + 5 && (n || !more && d && d.r > 0)) continue; out.push(x); n += k; }
+  return out;
+}
+/* Ayat already planned for a day, and the quietest day close to the wanted interval. */
+function loadOn(S, day) { let t = 0; Object.entries(S.whole).forEach(([k, w]) => { if (w.due === day) t += len(+k); }); S.ch.forEach(c => { if (c.due === day && !(S.whole[c.s] && S.whole[c.s].due === day)) t += c.b - c.a + 1; }); return t; }
+function place(S, today, iv) {
+  if (iv < 7) return today + iv; let best = 1e9, at = iv;
+  for (let x = iv - Math.round(iv * 0.2); x <= iv + Math.round(iv * 0.15); x++) { const c = loadOn(S, today + x) + Math.abs(x - iv); if (c < best) { best = c; at = x; } }
+  return today + at;
 }
 const ayat = l => l.reduce((t, x) => t + x.b - x.a + 1, 0);
 
@@ -132,7 +149,7 @@ function learned(S, s, a, b, today) {
   startWhole(S, s, today + 2);
   return c;
 }
-function startWhole(S, s, due) { if (done(S, s) && !S.whole[s] && S.ch.filter(c => c.s === s).length > 1) S.whole[s] = { box: 1, due, last: 0 }; }
+function startWhole(S, s, due) { if (done(S, s) && !S.whole[s] && S.ch.filter(c => c.s === s).length > 1) { for (const end = due + 90; due < end && loadOn(S, due) > 0 && loadOn(S, due) + len(s) > DAILY;) due++; S.whole[s] = { box: 1, due, last: 0 }; } }
 function step(box, waited) { let b = Math.min(IV.length - 1, box + 1); while (b < IV.length - 1 && IV[b] < waited) b++; return b; }   // remembered after a long wait counts for the wait
 /* missed = list of ayah numbers. Returns the updated calendar for the item. */
 function grade(S, it, missed, today) {
@@ -142,11 +159,14 @@ function grade(S, it, missed, today) {
     const bad = [...miss].filter(x => x >= c.a && x <= c.b);
     for (let i = c.a; i <= c.b; i++) { const k = c.s + ":" + i; if (miss.has(i)) S.weak[k] = Math.min(9, (S.weak[k] || 0) + 2); else if (S.weak[k]) { S.weak[k]--; if (!S.weak[k]) delete S.weak[k]; } }
     const early = c.due > today, waited = today - c.last;
-    if (bad.length) { c.box = bad.length * 2 > c.b - c.a + 1 ? 0 : Math.max(0, c.box - 2); c.due = today + 1; }
-    else if (!early) { c.box = c.n === 0 && c.src === "new" ? 1 : step(c.box, waited); c.due = today + IV[c.box]; }
+    if (bad.length) { c.box = bad.length * 2 > c.b - c.a + 1 ? 0 : Math.max(0, c.box - (bad.length * 4 > c.b - c.a + 1 ? 2 : 1)); c.due = today + 1; }
+    else if (!early) { c.box = c.n === 0 && c.src === "new" ? 1 : step(c.box, waited); c.due = 0; c.due = place(S, today, IV[c.box]); }
+    else if (waited * 2 >= IV[c.box]) { const was = c.due; c.due = 0; c.due = Math.max(was, place(S, today, IV[c.box])); }   // recited a little early: count from today, so it is not asked again tomorrow
     c.last = today; c.n++;
   });
-  if (it.whole && S.whole[it.s]) { const w = S.whole[it.s]; if (miss.size) { w.box = Math.max(1, w.box - 1); w.due = today + 7; } else { w.box = w.last ? step(w.box, today - w.last) : 2; w.due = today + IV[w.box]; } w.last = today; }
+  if (it.whole && S.whole[it.s]) { const w = S.whole[it.s]; if (miss.size) { w.box = Math.max(1, w.box - 1); w.due = 0; w.due = place(S, today, 7); } else { w.box = w.last ? step(w.box, today - w.last) : 2; w.due = 0; w.due = place(S, today, IV[w.box]);
+      S.ch.forEach(c => { if (c.s === it.s && IV[c.box] * 2 >= IV[w.box] && c.due < w.due) c.due = w.due; }); }      // the next whole recitation covers these portions
+    w.last = today; }
   const d = S.days[today] = S.days[today] || { n: 0, r: 0, p: [] }; d.r += it.b - it.a + 1;
 }
 
@@ -204,5 +224,5 @@ function question(g, pick, rnd) {
 }
 function shuffle(l, rnd) { l = l.slice(); for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
 
-root.H = { IV, dayNum, load, surah, len, words, meaning, effort, sum, fresh, clean, knownSet, count, done, chunkOf, split, order, nextSurah, nextPortion, portionsLeft, dueList, ayat, learned, grade, markKnown, forget, groups, question, shuffle, text, all: () => D.s, basmala: () => D.basmala };
+root.H = { IV, dayNum, load, surah, len, words, meaning, effort, sum, fresh, clean, knownSet, count, done, chunkOf, split, order, nextSurah, nextPortion, portionsLeft, dueList, queue, loadOn, ayat, learned, grade, markKnown, forget, groups, question, shuffle, text, all: () => D.s, basmala: () => D.basmala };
 })(typeof window !== "undefined" ? window : globalThis);

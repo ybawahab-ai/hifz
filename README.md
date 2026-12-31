@@ -2,7 +2,7 @@
 
 Live: https://ybawahab-ai.github.io/hifz/
 
-A small web app to memorize Juz 30 of the Quran (Hafs) and keep it. Read a few ayat at night, recite them to the microphone, recite them again the next morning before seeing them, then review at 3, 7, 14 and 30 days.
+A small web app to memorize Juz 30 of the Quran (Hafs) and keep it. Read a few ayat at night, recite them to the microphone, recite them again the next morning before seeing them, then review after about 3, 7, 14 and 30 days, about 45 ayat a day at most.
 
 Plain static files, no accounts. Progress stays on the phone (localStorage plus an IndexedDB copy).
 

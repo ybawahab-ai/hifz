@@ -1,0 +1,6 @@
+// the daily limit: how big are the days, how late does a review ever get
+require('/root/quran/app/core.js');const fs=require('fs');H.load(JSON.parse(fs.readFileSync('/root/quran/app/data/juz30.json')));let seed=5;const rnd=()=>(seed=(seed*1103515245+12345)&0x7fffffff)/0x7fffffff;
+for(const [name,known,miss,gap,size] of [['learner, 4% slips',0,.04,0,5],['learner, strong, 10% slips',0,.1,0,8],['20 days away at day 60 and 150',0,.04,20,5],['knows 25 surahs',25,.04,0,5],['knows the whole juz',37,.04,0,5],['knows the whole juz, 20 days away',37,.04,20,5]]){
+ const S=H.fresh();S.set.size=size;let T=100;H.all().slice(-known||99).forEach(x=>H.markKnown(S,x.n,1,H.len(x.n),false,T));const w=[];let late=0,fin=0,wait=0;
+ for(let d=0;d<300;d++,T++){if(gap&&(d===60||d===150))T+=gap;const l=H.queue(S,T);const n=H.ayat(l);w.push(n);l.forEach(i=>{late=Math.max(late,T-i.due);const m=[];for(let a=i.a;a<=i.b;a++)if(rnd()<miss)m.push(a);H.grade(S,i,m,T)});const rest=H.dueList(S,T);wait=Math.max(wait,H.ayat(rest));const p=H.nextPortion(S,T);if(p&&H.ayat(rest)<=45)H.learned(S,p.s,p.a,p.b,T);else if(!p&&!fin)fin=d}
+ w.sort((a,b)=>a-b);console.log(name,'| ayat a day: middle',w[150],'busy',w[285],'max',w[299],'| latest review',late,'days | most waiting',wait,'| juz finished day',fin)}

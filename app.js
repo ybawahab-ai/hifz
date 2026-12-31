@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const KEY = "hifz.v1", APP = "hifz", VER = "20261231-0259";
+const KEY = "hifz.v1", APP = "hifz", VER = "20261231-1154";
 const $ = s => document.querySelector(s), app = $("#app"), nav = $("#nav");
 const RECS = {
   muallim: { name: "Al-Husary, teaching pace", dir: "Husary_Muallim_128kbps" },
@@ -16,10 +16,19 @@ let dbp = null;
 const db = () => dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open(APP, 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
 const idb = (mode, f) => db().then(d => new Promise((ok, no) => { const t = d.transaction("kv", mode), q = f(t.objectStore("kv")); t.oncomplete = () => ok(q && q.result); t.onerror = () => no(t.error); }));
 let saveBad = false;
+let seenAt = 0;
 function save() {
-  S.at = Date.now(); const j = JSON.stringify(S);
-  try { localStorage.setItem(KEY, j); saveBad = false; } catch (e) { if (!saveBad) toast("Could not save on this phone. Free some space, or save a backup."); saveBad = true; }
+  S.at = seenAt = Math.max(Date.now(), seenAt + 1); const j = JSON.stringify(S);
+  try { localStorage.setItem(KEY, j); localStorage.setItem(KEY + ".at", S.at); saveBad = false; } catch (e) { if (!saveBad) toast("Could not save on this phone. Free some space, or save a backup."); saveBad = true; }
   idb("readwrite", s => { s.put(j, "state"); return s.put(j, "snap-" + today % 14); }).catch(() => {});
+}
+/* The app can be open twice, in Chrome and from the home screen. The older window takes over what the newer one saved, so it can never overwrite it. */
+function other() {
+  let x = null; try { if (+localStorage.getItem(KEY + ".at") > seenAt) x = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (!x || !S || !((x.at || 0) > seenAt)) return false;
+  hush(); micStop(); awake(false); REC = null; document.querySelectorAll("dialog").forEach(d => d.remove()); S = H.clean(x); seenAt = x.at;
+  if (view) { view = null; if (history.state && history.state.v) { skipPop = true; history.back(); } }
+  draw(); toast("Updated with what you did in the other window."); return true;
 }
 async function read() {
   let a = null, b = null;
@@ -126,23 +135,25 @@ const sizes = () => `<div class="opts three">${[[3, "Light", "about 3 ayat"], [5
 const goRow = (act, t, d, x) => `<button class="gor" data-act="${act}"${x && x.at || ""}><span class="gr"><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span>${x && x.end || ""}${IC.go}</button>`;
 const bar = (n, t) => `<div class="prog"><i style="width:${(n / t * 100).toFixed(1)}%"></i></div>`;
 const nextDue = () => S.ch.map(c => c.due).concat(Object.values(S.whole).map(w => w.due)).sort((a, b) => a - b)[0];
-const heavy = () => H.ayat(H.dueList(S, today).filter(x => !x.morning)) > 45 && !S.over;
+const resting = l => H.ayat(H.dueList(S, today)) - H.ayat(l);              // due, but more than fits in today
+let over_ = 0;
 function tToday() {
-  const l = H.dueList(S, today), p = H.nextPortion(S, today), d = S.days[today] || { n: 0, r: 0, p: [] }, total = H.count(S), hr = new Date().getHours(), cur = S.cur, wait_ = heavy() && !d.n;
+  const l = H.queue(S, today), rest = resting(l), p = H.nextPortion(S, today), d = S.days[today] || { n: 0, r: 0, p: [] }, total = H.count(S), hr = new Date().getHours(), cur = S.cur, wait_ = rest > 45 && over_ !== today && !d.n;
   const step = (state, t, sub, act, end) => `<li class="${state}"><i class="dot">${state === "did" ? IC.ok : ""}</i>${act ? goRow(act, t, sub, { end }) : `<span class="gr"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span>`}</li>`;
   const st = [];
-  if (l.length) st.push(step("now", `Review ${ayt(H.ayat(l))}`, `${l.slice(0, 3).map(x => name(x.s)).filter((x, i, a) => a.indexOf(x) === i).join(", ")}${l.length > 3 ? ` and ${l.length - 3} more` : ""}. About ${pl(Math.max(1, Math.round(H.ayat(l) * 11 / 60)), "minute")}.`));
-  else if (total) st.push(step("did", d.r ? `Reviewed ${ayt(d.r)}` : "No reviews today", `Next review ${when(nextDue())}`));
+  if (l.length) st.push(step("now", `Review ${ayt(H.ayat(l))}`, `${l.slice(0, 3).map(x => name(x.s)).filter((x, i, a) => a.indexOf(x) === i).join(", ")}${l.length > 3 ? ` and ${l.length - 3} more` : ""}. About ${pl(Math.max(1, Math.round(H.ayat(l) * 11 / 60)), "minute")}.${rest ? ` ${ayt(rest)} more can wait.` : ""}`));
+  else if (total) st.push(step("did", d.r ? `Reviewed ${ayt(d.r)}` : "No reviews today", rest ? `Enough for today. ${ayt(rest)} more can wait.` : `Next review ${when(nextDue())}`));
   if (d.n) st.push(step("did", `Learned ${ayt(d.n)}`, "They come back tomorrow morning"));
-  else if (p && wait_) st.push(step("later", "New ayat can wait", "Reviews have piled up. Finish some first."));
+  else if (p && wait_) st.push(step("later", "New ayat can wait", "First catch up on your reviews, a little each day."));
   else if (p) st.push(step(l.length ? "later" : "now", `Learn ${name(p.s)}`, `New, ${range(p.s, p.a, p.b)}${p.a === 1 && p.b === H.len(p.s) ? `, ${ayt(p.b)}` : ""}`, "portion", `<span class="arn">${H.surah(p.s).ar}</span>`));
-  const done = !l.length && (d.n || !p);
+  const done = !l.length && (d.n || !p || wait_);
   const main = cur ? `<button class="big" data-act="resume">Continue ${name(cur.s)}</button><p class="mid"><button class="link" data-act="dropcur">Discard the unfinished session</button></p>`
     : l.length ? `<button class="big" data-act="rev">Start review</button>${wait_ && p ? `<p class="mid"><button class="link" data-act="over">Learn new ayat anyway</button></p>` : ""}`
-    : p && !d.n ? `<button class="big" data-act="learn">Start learning</button>` : p ? `<button class="ghost wide" data-act="portion">Learn one more portion</button>` : "";
+    : wait_ && p ? `<p class="mid"><button class="link" data-act="over">Learn new ayat anyway</button></p>` : p && !d.n ? `<button class="big" data-act="learn">Start learning</button>` : p ? `<button class="ghost wide" data-act="portion">Learn one more portion</button>` : "";
+  const extra = !cur && !l.length && rest ? `<p class="mid"><button class="link" data-act="rev" data-more="1">Review more now</button></p>` : "";
   const pr = prayers(), k = pr.filter(x => (d.p || []).includes(x.s + ":" + x.a + "-" + x.b)).length;
   return `<header class="home"><h1>${hr >= 3 && hr < 12 ? "Good morning" : hr < 17 && hr >= 12 ? "Good afternoon" : "Good evening"}</h1><p>${total ? `${total} of 564 ayat by heart` : "Your first portion is ready"}</p>${total ? bar(total, 564) : ""}</header>
-    <section class="card plan"><h2>${!p && !l.length ? "Juz 30 is complete" : cur ? "Pick up where you stopped" : done ? "Done for today" : "Today's plan"}</h2><ol>${st.join("")}</ol>${main}</section>
+    <section class="card plan"><h2>${!p && !l.length ? "Juz 30 is complete" : cur ? "Pick up where you stopped" : done ? "Done for today" : "Today's plan"}</h2><ol>${st.join("")}</ol>${main}${extra}</section>
     ${pr.length ? `<section class="card rows">${goRow("prayers", "Recite in your prayers", k ? `${k} of ${pr.length} done today` : `${pl(pr.length, "portion")} to use today`)}</section>` : ""}`;
 }
 function portionView() {
@@ -174,6 +185,7 @@ function tSurahs() {
   <div class="seg" role="group" aria-label="Show as">${[["list", "List"], ["map", "Map"]].map(([k, t]) => `<button data-act="seg" data-k="${k}" aria-pressed="${segS === k}">${t}</button>`).join("")}</div>
   ${segS === "map" ? `${map()}<p class="fine">Filled means known. A dot means a review is due.</p>` : `<ul class="list">${H.all().slice().reverse().map(x => { const n = H.count(S, x.n), t = x.a.length; return `<li><button data-act="surah" data-s="${x.n}"><i class="dot ${n === t ? "full" : n ? "part" : ""}">${n === t ? IC.ok : ""}</i><span class="gr"><b>${x.en}</b><small>${n === t ? "Known" : n ? `${n} of ${t} ayat known` : ayt(t)}${late(x.n) ? ` <em>Review due</em>` : ""}</small></span><span class="arn">${x.ar}</span></button></li>`; }).join("")}</ul>`}`;
 }
+const stale = s => { const c = S.cur; if (c && (c.s === s || c.steps.some(x => x.it && x.it.s === s))) S.cur = null; };
 function surahView(s) {
   let sel = null, playing = 0, mark = false, test = null, asking = !S.asked[s] && !H.count(S, s);
   const v = { draw() {
@@ -192,13 +204,13 @@ function surahView(s) {
     "sv-hear": async e => { const r = await say(s, +e.dataset.a, ".read"); if (r === "fail") noSound(); },
     "sv-a": e => { const a = +e.dataset.a; if (playing) { hush(); playing = 0; } sel = sel === a ? null : a; const y = scrollY; v.draw(); scrollTo(0, y); },
     "sv-next": () => { S.next = s; S.adj = null; save(); toast(`${name(s)} is next to learn.`); v.draw(); },
-    "sv-ans": e => { const r = e.dataset.r; S.asked[s] = 1; asking = false; if (r === "0" || r === "1") { H.markKnown(S, s, 1, H.len(s), r === "1", today); toast(r === "1" ? `${name(s)} is in your reviews from today.` : `${name(s)} is marked as known. First review in a few days.`); } else if (r === "part") mark = true; else toast("It stays in your list to learn."); save(); v.draw(); if (mark) scrollTo(0, 0); },
+    "sv-ans": e => { const r = e.dataset.r; S.asked[s] = 1; asking = false; if (r === "0" || r === "1") { stale(s); H.markKnown(S, s, 1, H.len(s), r === "1", today); toast(r === "1" ? `${name(s)} is in your reviews from today.` : `${name(s)} is marked as known. First review in a few days.`); } else if (r === "part") mark = true; else toast("It stays in your list to learn."); save(); v.draw(); if (mark) scrollTo(0, 0); },
     "sv-test": () => { test = recall({ s, a: 1, b: H.len(s) }); v.draw(); scrollTo(0, 0); },
     "r-save": () => { const m = test.missed(); test = null; v.draw(); scrollTo(0, 0); toast(m.length ? `${ayt(m.length)} to fix. Say how well you know it.` : "No slips. Say how well you know it."); if (!S.asked[s]) asking = true; v.draw(); },
     "sv-mark": () => { mark = true; v.draw(); },
-    "sv-know": e => { const to = +$("#kto").value, r = e.dataset.r === "1", n = H.markKnown(S, s, 1, to, r, today); save(); S.asked[s] = 1; save(); mark = false; v.draw(); toast(`${ayt(n)} added to your reviews.`); },
-    "sv-recite": () => { const k = H.knownSet(S, s); let a = 1; while (!k[a]) a++; let b = a; while (k[b + 1]) b++; const ids = S.ch.filter(c => c.s === s && c.a >= a && c.b <= b).map(c => c.id); startReview([{ s, a, b, ids, whole: b - a + 1 === H.len(s) }]); },
-    "sv-forget": () => ask(`Mark ${name(s)} as not memorized?`, "Its review dates are removed, and it goes back to the list to learn.", "Mark as not memorized", () => { H.forget(S, s, 1, H.len(s)); save(); v.draw(); })
+    "sv-know": e => { const to = +$("#kto").value, r = e.dataset.r === "1", n = (stale(s), H.markKnown(S, s, 1, to, r, today)); save(); S.asked[s] = 1; save(); mark = false; v.draw(); toast(`${ayt(n)} added to your reviews.`); },
+    "sv-recite": () => { const k = H.knownSet(S, s); let a = 1; while (!k[a]) a++; let b = a; while (k[b + 1]) b++; const ids = S.ch.filter(c => c.s === s && c.a >= a && c.b <= b).map(c => c.id); const f = () => startReview([{ s, a, b, ids, whole: b - a + 1 === H.len(s) }]); S.cur ? ask("Leave the unfinished session?", title(S.cur) + " is not finished.", "Recite this one", f) : f(); },
+    "sv-forget": () => ask(`Mark ${name(s)} as not memorized?`, "Its review dates are removed, and it goes back to the list to learn.", "Mark as not memorized", () => { stale(s); H.forget(S, s, 1, H.len(s)); save(); v.draw(); })
   }, leave() { playing = 0; } };
   async function from(a) { sel = null; playing = 1; v.draw(); awake(true); const r = await sayRun(s, a, H.len(s), ".read", i => { const l = document.querySelector(`.read [data-ay="${i}"]`); if (l) l.scrollIntoView({ block: "center", behavior: "smooth" }); }); if (view === v && r !== "stop") { playing = 0; const y = scrollY; v.draw(); scrollTo(0, y); awake(false); } }
   open(v);
@@ -427,7 +439,7 @@ function settingsView(g) {
       voice: ["Reciting and sound", `<section class="card"><h2>Recite to the microphone</h2>${sw("voice", "Show the Recite button", "Optional. It follows your voice and marks slips")}${o.voice ? sw("strict", "Check vowels too", "Shown as a hint, not counted as a miss") : ""}<details><summary>What it can and cannot catch</summary><p><b>Usually catches:</b> a skipped ayah, a skipped word, a wrong word, and stopping early. A very short word such as min can slip by.</p><p><b>Catches as a hint:</b> a wrong vowel, most of all at the end of a word. If you stop on the word, its last vowel is not checked.</p><p><b>Does not check:</b> tajweed, such as ghunna, madd and qalqala, or two letters that sound close, such as seen and sad.</p><p>Tested on recordings of three reciters with mistakes cut into them, it found all 30 skipped ayat, all 30 skipped words and 29 of 30 changed words, and wrongly marked 1 of 90 correct recitations. Those are clear, professional voices. Expect it to do less well with a quiet voice, a noisy room or fast recitation, and do not take a clean result as proof.</p></details><p class="fine">It runs on your phone and never saves or sends your voice. The first use downloads about 50 MB.</p></section><section class="card"><h2>Reciter</h2>${sw("sound", "Play the reciter", "Adds listening to the sessions")}${o.sound ? row("rec", "Reciter", Object.entries(RECS).map(([k, r]) => [k, r.name])) + row("rate", "Speed", [[1, "Normal"], [0.8, "Slower"]]) + sw("turn", "Pause for my turn", "Leaves time to say the ayah after the reciter") + `<button class="ghost wide" data-act="keep">Keep the next portions' sound on this phone</button>` : ""}</section>`],
       text: ["Text and colors", `<section class="card">${row("mean", "Under each ayah", [["words", "Hard words"], ["full", "Tafsir al-Muyassar"], ["off", "Nothing"]])}<div class="set"><label for="s-font">Quran text size</label><input id="s-font" type="range" min="22" max="46" value="${o.font}" data-set="font"></div>${quran(verse(97, 1), "sample")}${row("theme", "Colors", [["auto", "Same as phone"], ["light", "Light"], ["dark", "Dark"]])}</section>`],
       data: ["Your progress", `<section class="card"><h2>Backup</h2><p>Progress lives on this phone only. Save a file now and then, or to move to another phone.</p><div class="row"><button class="ghost" data-act="backup">Save a backup</button><button class="ghost" data-act="restore">Restore</button></div></section><section class="card"><h2>Start over</h2><p>Deletes all progress on this phone.</p><button class="link danger" data-act="reset">Erase everything and start over</button></section>`],
-      about: ["About the app", `<section class="card"><h2>How it works</h2><details><summary>The daily rhythm</summary><p>In the evening you learn one portion: read it, read it aloud, say it with the words hidden, tapping them one by one or reciting to the microphone, then join each ayah to the one before. In the morning you recite it before seeing it. After that it comes back at 3, 7, 14 and 30 days, then every month. A missed ayah is practised right away and comes back the next day.</p></details><details><summary>Why it is built this way</summary><p>Recalling from memory, spacing the reviews, and saying the words aloud each helped memory in studies. The sources are in the research document you received with the app.</p></details><details><summary>Tips</summary><p>Recite to a teacher when you can: the app cannot correct your tajweed. Use your new ayat in prayer the same day.</p></details></section><section class="card"><h2>Sources</h2><p class="fine">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani, copied without changes and compared with a second published copy. Hard words: As-Siraj fi Bayan Gharib al-Quran, from <a href="https://quranenc.com">QuranEnc</a>. Tafsir al-Muyassar: King Fahd Complex, from <a href="https://github.com/spa5k/tafsir_api">tafsir_api</a>. Recitations: <a href="https://everyayah.com">EveryAyah</a>. Word timings: <a href="https://github.com/muslimappuz/quran-word-timings">Quran Word Timings</a>, CC BY 4.0, matched to the Uthmani words. Voice check: <a href="https://github.com/yazinsai/tilawa">Tilawa</a>. Reading: Hafs from Asim.</p></section>`]
+      about: ["About the app", `<section class="card"><h2>How it works</h2><details><summary>The daily rhythm</summary><p>In the evening you learn one portion: read it, read it aloud, say it with the words hidden, tapping them one by one or reciting to the microphone, then join each ayah to the one before. In the morning you recite it before seeing it. After that it comes back after about 3, 7, 14 and 30 days, then every month, and a day holds about 45 ayat at most: the most urgent come first and the rest waits. A missed ayah is practised right away and comes back the next day.</p></details><details><summary>Why it is built this way</summary><p>Recalling from memory, spacing the reviews, and saying the words aloud each helped memory in studies. The sources are in the research document you received with the app.</p></details><details><summary>Tips</summary><p>Recite to a teacher when you can: the app cannot correct your tajweed. Use your new ayat in prayer the same day.</p></details></section><section class="card"><h2>Sources</h2><p class="fine">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani, copied without changes and compared with a second published copy. Hard words: As-Siraj fi Bayan Gharib al-Quran, from <a href="https://quranenc.com">QuranEnc</a>. Tafsir al-Muyassar: King Fahd Complex, from <a href="https://github.com/spa5k/tafsir_api">tafsir_api</a>. Recitations: <a href="https://everyayah.com">EveryAyah</a>. Word timings: <a href="https://github.com/muslimappuz/quran-word-timings">Quran Word Timings</a>, CC BY 4.0, matched to the Uthmani words. Voice check: <a href="https://github.com/yazinsai/tilawa">Tilawa</a>. Reading: Hafs from Asim.</p></section>`]
     }[g];
     app.className = "surah"; app.innerHTML = top_(P[0], "", null, 1) + `<div class="sub">${P[1]}</div>`;
   } });
@@ -449,22 +461,23 @@ const ACT = {
   learn: () => S.cur ? ask("Leave the unfinished session?", title(S.cur) + " is not finished.", "Start the new one", startLearn) : startLearn(),
   resume: () => session(), dropcur: () => { S.cur = null; save(); draw(); },
   portion: portionView, prayers: prayersView, seg: e => { segS = e.dataset.k; draw(); }, group: e => settingsView(e.dataset.g),
-  rev: () => { const l = H.dueList(S, today).slice().sort((x, y) => (y.morning ? 1 : 0) - (x.morning ? 1 : 0)), f = () => startReview(l); S.cur ? ask("Leave the unfinished session?", title(S.cur) + " is not finished.", "Start the review", f) : f(); },
+  rev: e => { const l = H.queue(S, today, !!e.dataset.more), f = () => startReview(l); S.cur ? ask("Leave the unfinished session?", title(S.cur) + " is not finished.", "Start the review", f) : f(); },
   adj: e => { const p = H.nextPortion(S, today); S.adj = { d: today, s: p.s, a: p.a, b: p.b + +e.dataset.d }; save(); const y = scrollY; draw(); scrollTo(0, y); },
-  over: () => { S.over = true; draw(); }, pray: e => { const d = S.days[today] = S.days[today] || { n: 0, r: 0, p: [] }, k = e.dataset.k, i = d.p.indexOf(k); i < 0 ? d.p.push(k) : d.p.splice(i, 1); save(); const y = scrollY; draw(); scrollTo(0, y); },
+  over: () => { over_ = today; draw(); }, pray: e => { const d = S.days[today] = S.days[today] || { n: 0, r: 0, p: [] }, k = e.dataset.k, i = d.p.indexOf(k); i < 0 ? d.p.push(k) : d.p.splice(i, 1); save(); const y = scrollY; draw(); scrollTo(0, y); },
   surah: e => surahView(+e.dataset.s), any: () => S.cur ? toast("Finish or discard your open session first.") : anywhere(), sim: similar, simlist: simList, weak: () => S.cur ? toast("Finish or discard your open session first.") : weakRun(),
   backup, restore, keep, reset: () => ask("Erase everything?", "All progress on this phone is deleted. Save a backup first if you may want it back.", "Erase", () => { S = H.fresh(); save(); if (view) close(); else draw(); scrollTo(0, 0); })
 };
-document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled || !b.dataset.act) return; const k = b.dataset.act; const f = view && view.act && view.act[k] || REC && view && REC.act[k] || ACT[k]; if (f) f(b); });
+addEventListener("storage", e => { if (e.key === KEY + ".at") other(); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled || !b.dataset.act || other()) return; today = H.dayNum(Date.now()); const k = b.dataset.act; const f = view && view.act && view.act[k] || REC && view && REC.act[k] || ACT[k]; if (f) f(b); });
 document.addEventListener("input", e => { if (e.target.dataset.set === "font") { S.set.font = +e.target.value; document.documentElement.style.setProperty("--qs", S.set.font + "px"); } });
-document.addEventListener("change", e => { const k = e.target.dataset.set; if (!k) return; const v = e.target.value; S.set[k] = ["rate", "rep", "font"].includes(k) ? +v : v; if (k === "order") S.adj = null; save(); if (k === "theme") draw(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden) { if (MIC) MIC.stop(); } else if (S) { lock = null; if (H.dayNum(Date.now()) !== today && !view) draw(); } });
+document.addEventListener("change", e => { const k = e.target.dataset.set; if (!k || other()) return; const v = e.target.value; S.set[k] = ["rate", "rep", "font"].includes(k) ? +v : v; if (k === "order") S.adj = null; save(); if (k === "theme") draw(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (MIC) MIC.stop(); } else if (S && !other()) { lock = null; const t = H.dayNum(Date.now()), n = t !== today; today = t; if (n && !view) draw(); } });
 
 /* ================= start ================= */
 (async () => {
   try {
     const d = await fetch("data/juz30.json?v=" + VER).then(r => { if (!r.ok) throw 0; return r.json(); });
-    H.load(d); S = await read(); if (S.cur && (S.cur.kind === "weak" || !S.cur.steps[S.cur.i])) S.cur = null; draw();
+    H.load(d); S = await read(); seenAt = S.at; if (S.cur && (S.cur.kind === "weak" || !S.cur.steps[S.cur.i])) S.cur = null; draw();
   } catch (e) { app.innerHTML = `<p class="boot">The app could not open. Check your internet, then <a href="./">try again</a>.</p>`; console.error(e); return; }
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
