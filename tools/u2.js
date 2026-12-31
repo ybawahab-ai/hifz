@@ -1,11 +1,11 @@
 const U=require('./t_ui.js');(async()=>{const ok=(c,m)=>console.log(c?'ok  ':'FAIL',m);
 let h=await U.start({dark:true,date:new Date('2026-12-30T21:00:00')});let pg=h.pg;await h.act('su-done');
 await h.act('learn');let g=0;while(g++<120&&!await pg.locator('[data-act="fin"]').count()){const t=await pg.locator('.bar b').textContent();if(t==='Read first')await h.act('go');else if(t==='Read aloud')await h.act('read1');else if(t==='From memory'){await h.act('h-show');await h.act('h-ok')}else{await h.act('r-all');await h.act('r-save')}}await h.act('fin');
-await pg.clock.setSystemTime(new Date('2026-12-31T01:30:00'));await pg.reload();await pg.waitForSelector('h1');ok(!await pg.getByText('Morning check').count(),'1:30 am is still the same evening');
-await pg.clock.setSystemTime(new Date('2026-12-31T07:00:00'));await pg.reload();await pg.waitForSelector('h1');ok(await pg.getByText('Morning check').count()>0,'morning check appears');await h.full('30-dark-morning');await h.act('rev');await h.act('r-all');await h.act('r-save');await h.act('fin');let s=await h.st();ok(s.ch[0].box===1&&s.ch[0].due-s.ch[0].last===3,'next in 3 days');
-await pg.clock.setSystemTime(new Date('2027-01-03T07:00:00'));await pg.reload();await pg.waitForSelector('h1');ok(await pg.locator('h2',{hasText:/^Review$/}).count()===1,'review on day 3 later');
+await pg.clock.setSystemTime(new Date('2026-12-31T01:30:00'));await pg.reload();await pg.waitForSelector('h1');ok(!await pg.getByText(/^Review /).count(),'1:30 am is still the same evening');
+await pg.clock.setSystemTime(new Date('2026-12-31T07:00:00'));await pg.reload();await pg.waitForSelector('h1');ok(await pg.getByText(/^Review /).count()>0,'morning check appears');await h.full('30-dark-morning');await h.act('rev');await h.act('r-all');await h.act('r-save');await h.act('fin');let s=await h.st();ok(s.ch[0].box===1&&s.ch[0].due-s.ch[0].last===3,'next in 3 days');
+await pg.clock.setSystemTime(new Date('2027-01-03T07:00:00'));await pg.reload();await pg.waitForSelector('h1');ok(await pg.getByText(/^Review /).count()===1,'review on day 3 later');
 // backup + restore
-await pg.locator('#nav [data-k="more"]').click();const [d]=await Promise.all([pg.waitForEvent('download'),h.act('backup')]);await d.saveAs('/tmp/b.json');await h.act('reset');await pg.locator('dialog .big').click();ok(await pg.getByText('Juz 30, by heart').count()>0,'reset');
+await pg.locator('#nav [data-k="more"]').click();await pg.locator('[data-g="data"]').click();const [d]=await Promise.all([pg.waitForEvent('download'),h.act('backup')]);await d.saveAs('/tmp/b.json');await h.act('reset');await pg.locator('dialog .big').click();ok(await pg.getByText('Juz 30, by heart').count()>0,'reset');
 const [fc]=await Promise.all([pg.waitForEvent('filechooser'),h.act('restore')]);await fc.setFiles('/tmp/b.json');await pg.waitForSelector('text=Good morning');s=await h.st();ok(s.ch.length===1&&s.ch[0].s===114,'restore');
 await pg.evaluate(()=>localStorage.clear());await pg.reload();await pg.waitForSelector('text=Good morning');ok(true,'second copy recovers progress');
 // someone coming from version 1 keeps everything
