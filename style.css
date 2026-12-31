@@ -54,3 +54,5 @@ dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);max-w
 .w.skip{color:var(--gold);background:linear-gradient(var(--gold),var(--gold)) bottom/100% 2px no-repeat}.w.vow{color:var(--bad);text-decoration:none;background:linear-gradient(var(--bad),var(--bad)) bottom/100% 2px no-repeat}.pm.bad,.pm.skip{background:none}
 .slips{max-width:400px;margin:0 auto 10px}.slips .arn{font-size:20px}
 .askbar{flex-direction:column;gap:8px;align-items:center}.askbar>*{max-width:528px!important;width:100%;flex:none}.askbar p{margin:0;font-weight:600;text-align:center}.askbar div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.askbar button{min-height:50px;border-radius:12px;background:var(--soft);color:var(--acc);font-weight:600;font-size:14px;text-align:center;line-height:1.2;padding:4px}.askbar .yes{background:var(--acc);color:var(--onacc)}
+
+.w[data-act],.num[data-act],.rl[data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent}.one .w.hid,.rl .w.hid{background-size:calc(100% - 4px) 38%}.w[data-act]{padding-block:4px}

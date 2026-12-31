@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const KEY = "hifz.v1", APP = "hifz", VER = "20261231-0156";
+const KEY = "hifz.v1", APP = "hifz", VER = "20261231-0239";
 const $ = s => document.querySelector(s), app = $("#app"), nav = $("#nav");
 const RECS = {
   muallim: { name: "Al-Husary, teaching pace", dir: "Husary_Muallim_128kbps" },
@@ -48,7 +48,7 @@ const IC = {
 /* One ayah as words. mode(i) gives a class for word i. */
 function verse(s, a, o) {
   o = o || {}; const w = H.words(s, a);
-  return `<span class="ay" data-ay="${a}">` + w.map((x, i) => { const c = o.cls ? o.cls(i) : ""; return `<span class="w ${c}" data-w="${i}"${o.tap ? ` data-act="${o.tap}" data-a="${a}"` : ""}>${x.t}</span>${x.p ? `<span class="pm ${c}">${x.p}</span>` : ""}`; }).join(" ") + (o.num === false ? "" : ` <span class="num">۝${arNum(a)}</span>`) + "</span>";
+  return `<span class="ay" data-ay="${a}">` + w.map((x, i) => { const c = o.cls ? o.cls(i) : ""; return `<span class="w ${c}" data-w="${i}"${o.tap ? ` data-act="${o.tap}" data-a="${a}"` : ""}>${x.t}</span>${x.p ? `<span class="pm ${c}">${x.p}</span>` : ""}`; }).join(" ") + (o.num === false ? "" : ` <span class="num"${o.ntap ? ` data-act="${o.ntap}" data-a="${a}"` : ""}>۝${arNum(a)}</span>`) + "</span>";
 }
 function mean(s, a, always) {
   if (S.set.mean === "off" && !always) return "";
@@ -112,7 +112,7 @@ const top_ = (title, sub, prog) => `<header class="bar"><button class="ib" data-
 /* ================= first day ================= */
 function setup() {
   nav.hidden = true; app.className = "setup";
-  app.innerHTML = `<h1>Juz 30, by heart</h1><p class="lead">Read a few ayat at night, then recite them from memory. The app listens and marks wrong words and skips.</p>
+  app.innerHTML = `<h1>Juz 30, by heart</h1><p class="lead">Read a few ayat at night, then say them from memory. Tap the hidden words one by one to check, or recite aloud and let the app mark wrong words and skips.</p>
     <h2>How much each night?</h2>${sizes()}
     <h2>Start from</h2><div class="opts">${[["short", "The short surahs", "An-Nas, then back toward An-Naba"], ["long", "An-Naba", "In the order of the mushaf"]].map(([k, t, d]) => `<button class="opt" data-act="set" data-k="order" data-v="${k}" aria-pressed="${S.set.order === k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
     <button class="big" data-act="su-done">Start</button>
@@ -201,7 +201,9 @@ function startReview(q) { S.cur = { kind: "rev", s: q[0].s, a: q[0].a, b: q[0].b
 function session() {
   const C = S.cur; let L = {};                       // L = state of the step on screen
   const st = () => C.steps[C.i], at = () => { const x = st(); return x && x.it ? x.it : { s: x && x.s || C.s, a: C.a, b: C.b }; };
-  const enter = () => { hush(); micStop(); L = {}; const x = st(); if (x.t === "echo") { L.r = 0; } if (x.t === "hide") { const n = H.words(x.s || C.s, x.i).length; L.lv = n < 2 ? 3 : x.lv || (n < 4 ? 2 : 1); }; if (x.t === "full" || x.t === "recite" || x.t === "join") L.R = recall(rangeOf(x)); };
+  const enter = () => { hush(); micStop(); L = {}; const x = st(); if (x.t === "echo") { L.r = 0; } if (x.t === "hide") { const n = H.words(x.s || C.s, x.i).length; veil(n < 4 || x.lv > 1 ? 3 : 1); }; if (x.t === "full" || x.t === "recite" || x.t === "join") L.R = recall(rangeOf(x)); };
+  /* hide words: level 1 every other word, level 3 all of them. L.up = hidden words */
+  const veil = lv => { const x = st(), s = x.s || C.s; L = { lv, up: new Set(H.words(s, x.i).map((_, i) => i).filter(i => hid(s, x.i, i, lv))), was: {} }; };
   const rangeOf = x => x.t === "recite" ? x.it : x.t === "join" ? { s: x.s || C.s, a: x.i - 1, b: x.i } : { s: C.s, a: C.a, b: C.b };
   const go = () => { C.i++; const x = st(); if (x && x.t === "done") finish(); if (x && x.t === "recite") { C.s = x.it.s; C.a = x.it.a; C.b = x.it.b; } save(); enter(); v.draw(); scrollTo(0, 0); auto(); };
   const auto = () => { const x = st(); if (x.t === "listen") return; if (x.t === "echo" && S.set.sound) A["echo"](); };
@@ -215,9 +217,9 @@ function session() {
     else if (x.t === "listen") app.innerHTML = head("Listen first", title(C)) + `<p class="how">Follow the words with your eyes, and read what they mean.</p>` +
       `<div class="lis">${C.a === 1 ? quran(H.basmala(), "bas") : ""}${seq(C.a, C.b).map(i => `<div class="vb">${quran(verse(C.s, i))}${mean(C.s, i)}</div>`).join("")}</div>` + foot(`<button class="ghost" data-act="listen">${L.on ? IC.stop + "Stop" : IC.play + (L.did ? "Again" : "Listen")}</button><button class="big" data-act="go">Next</button>`);
     else if (x.t === "echo") { const N = x.n || S.set.rep; app.innerHTML = head("Repeat aloud", `${name(s)}, ayah ${x.i}`) + `<p class="how">Listen, then say it yourself, ${N} times.</p><div class="one">${quran(verse(s, x.i), "lg")}${mean(s, x.i)}</div><div class="turn ${L.st || ""}"><b>${L.st === "me" ? "Your turn, aloud" : L.st === "he" ? "Listen" : L.fin ? "Well done" : "Ready"}</b><span class="dots">${seq(1, N).map(k => `<i class="${k <= L.r ? "on" : ""}"></i>`).join("")}</span><div class="tb"><i id="tb"></i></div></div>` + foot(`<button class="ghost" data-act="echo">${L.on ? IC.stop + "Stop" : IC.play + (L.fin ? "Again" : "Play")}</button><button class="big" data-act="go">${L.fin ? "Next: from memory" : "Next"}</button>`); }
-    else if (x.t === "hide") { const lab = ["", "Some words are hidden", "Only the first word", "Nothing shown"][L.lv], V = L.V, on = V && V.on;
-      app.innerHTML = head("From memory", `${name(s)}, ayah ${x.i}`) + `<p class="how">${lab}. Recite the whole ayah.</p><div class="lv">${[1, 2, 3].map(k => `<i class="${k <= L.lv ? "on" : ""}"></i>`).join("")}</div><div class="one">${quran(verse(s, x.i, { cls: i => { const k = x.i + ":" + i; if (V && V.bad[k]) return V.bad[k]; if (L.show) return L.peek && L.peek[i] ? "pk" : ""; if (V && V.seen[k]) return ""; return hid(s, x.i, i, L.lv) ? (L.peek && L.peek[i] ? "pk" : "hid") : ""; }, tap: L.show || on ? "" : "peek" }), "lg")}${L.show || on ? "" : `<p class="fine mid">Stuck? Tap a hidden word to see it.</p>`}</div>${V ? V.note() : ""}` +
-      foot(on ? `<button class="big" data-act="h-micstop">${IC.stop}I finished</button>` : L.show ? `<button class="ghost" data-act="h-miss">${V && V.used ? "Try again" : "Not yet"}</button><button class="big" data-act="h-ok">I had it</button>` : S.set.voice ? `<button class="ghost" data-act="h-show">Show it</button><button class="big" data-act="h-mic">${IC.mic}Recite</button>` : `${S.set.sound ? `<button class="ghost" data-act="h-hear">${IC.play}Hear it</button>` : ""}<button class="big" data-act="h-show">Show and check</button>`); }
+    else if (x.t === "hide") { const V = L.V, on = V && V.on, open_ = !L.up.size;
+      app.innerHTML = head("From memory", `${name(s)}, ayah ${x.i}`) + `<p class="how">${on ? "Recite the whole ayah." : open_ ? "Did you have every word?" : L.lv < 3 ? "Some words are hidden. Say each one, then tap it to check." : "All the words are hidden. Say each one, then tap it to check."}</p><div class="lv">${[1, 3].map(k => `<i class="${k <= L.lv ? "on" : ""}"></i>`).join("")}</div><div class="one">${quran(verse(s, x.i, { cls: i => { const k = x.i + ":" + i; if (V && V.bad[k]) return V.bad[k]; if (!L.up.has(i)) return L.was[i] ? "pk" : ""; return V && V.seen[k] ? "" : "hid"; }, tap: on ? "" : "h-tap", ntap: on ? "" : "h-show" }), "lg")}${on || open_ ? "" : `<p class="fine mid">Tap a word again to hide it.</p>`}</div>${V ? V.note() : ""}${on || open_ ? "" : `<p class="mid"><button class="link" data-act="h-show">Show the whole ayah</button>${S.set.sound ? ` <button class="link" data-act="h-hear">${IC.play}Hear it</button>` : ""}</p>`}` +
+      foot(on ? `<button class="big" data-act="h-micstop">${IC.stop}I finished</button>` : open_ ? `<button class="ghost" data-act="h-miss">Try again</button><button class="big" data-act="h-ok">I had it</button>` : `${S.set.voice ? `<button class="ghost" data-act="h-mic">${IC.mic}Recite</button>` : ""}<button class="big" data-act="h-next">Next word</button>`); }
     else if (x.t === "join" || x.t === "full" || x.t === "recite") {
       const R = L.R, h = x.t === "join" ? ["Join them", `Ayah ${x.i - 1} into ayah ${x.i}, without stopping.`] : x.t === "full" ? ["The whole portion", "Recite it all from memory, once."] : [x.it.morning ? "Morning check" : x.it.whole ? "Whole surah" : "Review", "Recite aloud from memory, then check."];
       app.innerHTML = head(h[0], `${title(at().ids ? at() : { s: R.s, a: R.a, b: R.b })}${C.tot ? `, ${Math.min(C.tot, C.steps.slice(0, C.i + 1).filter(z => z.t === "recite").length)} of ${C.tot}` : ""}`) + `<p class="how">${h[1]}</p>` + R.html() + foot(R.foot());
@@ -238,13 +240,14 @@ function session() {
         L.r = k; }
       L.on = false; L.st = ""; L.fin = true; v.draw(); },
     read1: () => { const x = st(); L.r++; if (L.r >= (x.n || S.set.rep)) return go(); v.draw(); },
-    "h-mic": () => { const x = st(), s = x.s || C.s, me = L; const V = L.V = voice(s, x.i, x.i, () => { if (me === L && view === v) { const y = scrollY; v.draw(); scrollTo(0, y); } }, () => { if (me !== L || view !== v) return; if (!V.used) return; if (!V.list.length && V.heard) { L.right = true; toast(L.lv < 3 ? "Right. Now with less help." : "Right."); return A["h-ok"](); } L.show = true; }); V.start(); },
+    "h-mic": () => { const x = st(), s = x.s || C.s, me = L; const V = L.V = voice(s, x.i, x.i, () => { if (me === L && view === v) { const y = scrollY; v.draw(); scrollTo(0, y); } }, () => { if (me !== L || view !== v) return; if (!V.used) return; if (!V.list.length && V.heard) { L.right = true; toast(L.lv < 3 ? "Right. Now with less help." : "Right."); return A["h-ok"](); } L.up.clear(); }); V.start(); },
     "h-micstop": () => L.V && L.V.stop(),
-    peek: e => { if (!e.classList.contains("hid")) return; (L.peek = L.peek || {})[+e.dataset.w] = 1; v.draw(); },
-    "h-show": () => { hush(); L.show = true; v.draw(); },
+    "h-tap": e => { const i = +e.dataset.w; if (L.up.has(i)) { L.up.delete(i); L.was[i] = 1; } else L.up.add(i); if (L.V && !L.V.on) L.V = null; v.draw(); },
+    "h-next": () => { const i = Math.min(...L.up); L.up.delete(i); L.was[i] = 1; if (L.V && !L.V.on) L.V = null; v.draw(); },
+    "h-show": () => { hush(); [...L.up].forEach(i => L.was[i] = 1); L.up.clear(); v.draw(); },
     "h-hear": async () => { const x = st(); const r = await say(x.s || C.s, x.i, ".one"); if (r === "fail") noSound(); },
-    "h-ok": () => { hush(); if (L.lv >= 3) return go(); L = { lv: L.lv + 1 }; v.draw(); },
-    "h-miss": async () => { const x = st(), V = L.V && L.V.used; L = { lv: V ? L.lv : Math.max(1, L.lv - 1) }; v.draw(); if (!S.set.sound) return; const r = await say(x.s || C.s, x.i, ".one"); if (r === "fail") noSound(); },
+    "h-ok": () => { hush(); if (L.lv >= 3) return go(); veil(3); v.draw(); },
+    "h-miss": async () => { const x = st(); veil(L.lv); v.draw(); if (!S.set.sound) return; const r = await say(x.s || C.s, x.i, ".one"); if (r === "fail") noSound(); },
     "r-save": () => {
       const x = st(), R = L.R, miss = R.missed(); hush();
       if (x.t === "join") { if (miss.length) { if (!S.set.sound) { C.steps.splice(C.i, 0, { t: "echo", i: x.i - 1, s: R.s, n: 1 }, { t: "echo", i: x.i, s: R.s, n: 1 }); enter(); save(); toast("Read both ayat once, then try again."); return v.draw(); } L.R = recall(rangeOf(x)); toast("Listen to the join once, then try again."); v.draw(); sayRun(R.s, R.a, R.b, ".rec"); return; } return go(); }
@@ -253,36 +256,38 @@ function session() {
     }
   };
   /* what to do with a missed ayah right away: hear it, recite it hidden, join it to the one before */
-  const fix = (s, miss, a0) => miss.flatMap(i => [{ t: "echo", i, s, n: 2 }, { t: "hide", i, s, lv: 2 }].concat(i > a0 ? [{ t: "join", i, s }] : []));
+  const fix = (s, miss, a0) => miss.flatMap(i => [{ t: "echo", i, s, n: 2 }, { t: "hide", i, s, lv: 3 }].concat(i > a0 ? [{ t: "join", i, s }] : []));
   enter(); open(v); awake(true); if (st().t === "echo" && S.set.sound) A.echo(); if (S.set.voice && S.set.ready) loadVoice(() => {}).catch(() => {});
 }
 const seq = (a, b) => { const l = []; for (let i = a; i <= b; i++) l.push(i); return l; };
-/* hidden words: level 1 hides every other word, 2 all but the first, 3 everything */
-const hid = (s, a, i, lv) => lv >= 3 || (lv === 2 ? i > 0 : i % 2 === 1);
+const hid = (s, a, i, lv) => lv >= 3 || i % 2 === 1;
 
 /* ================= reciting from memory, with self check or voice check ================= */
 let REC = null;
 function recall({ s, a, b, cue }) {
-  const n = b - a + 1; let open_ = 0, miss = new Set(), hint = 0, V = null;   // open_ = how many ayat are shown
+  const n = b - a + 1, words = seq(a, b).flatMap(i => H.words(s, i).map((_, k) => i + ":" + k)); let up = new Set(words), miss = new Set(), V = null, tapT = 0;   // up = words still hidden
+  const full = i => !H.words(s, i).some((_, k) => up.has(i + ":" + k));
+  const show = l => { l.forEach(q => up.delete(q)); tapT = Date.now(); redraw(); };
   const R = REC = { s, a, b, missed: () => [...miss].sort((x, y) => x - y),
     html() {
-      const all = open_ >= n;
-      return `<div class="rec">${a === 1 && !cue ? quran(H.basmala(), "bas") : ""}${seq(a, b).map(i => { const o = i - a < open_; return `<button class="rl${o ? " o" : ""}${miss.has(i) ? " miss" : ""}" ${o ? `data-act="r-mark" data-a="${i}" aria-pressed="${miss.has(i)}"` : V && V.on ? "" : `data-act="r-open"`} aria-label="Ayah ${i}${o ? (miss.has(i) ? ", missed" : ", tap if you missed it") : ", hidden"}">${quran(verse(s, i, { cls: k => { const q = i + ":" + k; if (V && V.bad[q]) return V.bad[q]; return o || V && V.seen[q] ? "" : hint && i === a + open_ && k < hint ? "pk" : "hid"; } }))}</button>`; }).join("")}</div>` + (V ? V.note() : "") +
-        (all ? `<p class="fine mid">${V && V.used ? "Tap an ayah to change its mark. The check can miss mistakes, so trust your own ear too." : "Tap every ayah where you slipped or got stuck."}</p>` : "");
+      const on = V && V.on;
+      return `<div class="rec">${a === 1 && !cue ? quran(H.basmala(), "bas") : ""}${seq(a, b).map(i => { const o = full(i); return `<div class="rl${o ? " o" : ""}${miss.has(i) ? " miss" : ""}" ${o ? `role="button" tabindex="0" data-act="r-mark" data-a="${i}" aria-pressed="${miss.has(i)}"` : ""} aria-label="Ayah ${i}${o ? (miss.has(i) ? ", missed" : ", tap if you missed it") : ", hidden"}">${quran(verse(s, i, { cls: k => { const q = i + ":" + k; if (V && V.bad[q]) return V.bad[q]; return !up.has(q) || V && V.seen[q] ? "" : "hid"; }, tap: o || on ? "" : "r-tap", ntap: o || on ? "" : "r-ayah" }))}</div>`; }).join("")}</div>` + (V ? V.note() : "") +
+        (!up.size ? `<p class="fine mid">${V && V.used ? "Tap an ayah to change its mark. The check can miss mistakes, so trust your own ear too." : "Tap every ayah where you slipped or got stuck."}</p>` : on ? "" : `<p class="fine mid">Say a word, then tap it to check. Tap an ayah's number to show all of it.</p><p class="mid"><button class="link" data-act="r-all">${n > 1 ? "Show everything" : "Show the whole ayah"}</button></p>`);
     },
     foot() {
       if (V && V.on) return `<button class="big" data-act="r-micstop">${IC.stop}I finished</button>`;
-      if (open_ >= n) return `${V && V.used ? `<button class="ghost" data-act="r-again">Again</button>` : S.set.sound ? `<button class="ghost" data-act="r-hear">${IC.play}Compare</button>` : ""}<button class="big" data-act="r-save">${miss.size ? `Save, ${miss.size} missed` : "All correct"}</button>`;
-      if (S.set.voice) return `<button class="ghost" data-act="r-hint">Next word</button><button class="ghost" data-act="r-all">${n > 1 ? "Show all" : "Show it"}</button><button class="big" data-act="r-mic">${IC.mic}Recite</button>`;
-      return `<button class="ghost" data-act="r-hint">Next word</button><button class="ghost" data-act="r-open">${n > 1 ? "Show ayah" : "Show it"}</button><button class="big" data-act="r-all">${n > 1 ? "Show all" : "Check"}</button>`;
+      if (!up.size) return `${V && V.used || !S.set.sound ? `<button class="ghost" data-act="r-again">Again</button>` : `<button class="ghost" data-act="r-hear">${IC.play}Compare</button>`}<button class="big" data-act="r-save">${miss.size ? `Save, ${miss.size} missed` : "All correct"}</button>`;
+      return `${S.set.voice ? `<button class="ghost" data-act="r-mic">${IC.mic}Recite</button>` : ""}<button class="big" data-act="r-next">Next word</button>`;
     },
     act: {
-      "r-hint": () => { hint++; if (hint > 1) miss.add(a + open_); if (hint >= H.words(s, a + open_).length) { open_++; hint = 0; } redraw(); },   // the first word is a free cue
-      "r-open": () => { open_++; hint = 0; redraw(); }, "r-all": () => { open_ = n; hint = 0; redraw(); },
-      "r-mark": e => { const i = +e.dataset.a; miss.has(i) ? miss.delete(i) : miss.add(i); redraw(); },
+      "r-tap": e => { const q = e.dataset.a + ":" + e.dataset.w; if (up.has(q)) show([q]); else { up.add(q); redraw(); } },
+      "r-next": () => { show([words.find(q => up.has(q))]); const e = document.querySelector(".rec .w.hid"); if (e) { const y = e.getBoundingClientRect(); if (y.bottom > innerHeight - 110 || y.top < 60) e.scrollIntoView({ block: "center", behavior: "smooth" }); } },
+      "r-ayah": e => show(H.words(s, +e.dataset.a).map((_, k) => e.dataset.a + ":" + k)),
+      "r-all": () => show(words),
+      "r-mark": e => { if (Date.now() - tapT < 400) return; const i = +e.dataset.a; miss.has(i) ? miss.delete(i) : miss.add(i); redraw(); },   // a double tap on the last word is not a miss
       "r-hear": () => sayRun(s, a, b, ".rec"),
-      "r-again": () => { V = null; open_ = 0; miss = new Set(); hint = 0; redraw(); },
-      "r-mic": () => { V = voice(s, a, b, redraw, () => { if (REC !== R || !V.used) return; if (V.heard) { V.list.forEach(m => m.c !== "vow" && miss.add(m.a)); open_ = n; } }); V.start(); },
+      "r-again": () => { V = null; up = new Set(words); miss = new Set(); redraw(); },
+      "r-mic": () => { V = voice(s, a, b, redraw, () => { if (REC !== R || !V.used) return; if (V.heard) { V.list.forEach(m => m.c !== "vow" && miss.add(m.a)); up.clear(); } }); V.start(); },
       "r-micstop": () => V && V.stop()
     } };
   const redraw = () => { if (REC !== R || !view) return; const y = scrollY; view.draw(); scrollTo(0, y); };
@@ -337,7 +342,7 @@ function voice(s, a, b, redraw, end) {
       });
       const mic = await TL.listen(ses); if (gone()) { mic.stop(); return; }
       MIC = { mic, ses, stop: V.stop }; V.msg = "Listening. Recite now."; redraw();
-    } catch (e) { console.warn(e); fail(e && e.reason === "denied" ? "The microphone is blocked. Allow it for this site in Chrome's settings. You can still tap Show and check yourself." : "The voice check could not start. Check your internet, or tap Show and check yourself."); }
+    } catch (e) { console.warn(e); fail(e && e.reason === "denied" ? "The microphone is blocked. Allow it for this site in Chrome's settings. You can still check yourself by tapping the words." : "The voice check could not start. Check your internet, or check yourself by tapping the words."); }
   };
   V.stop = async () => {
     if (stopping || !V.on) return; clearTimeout(autoT); clearTimeout(lostT);
@@ -345,7 +350,7 @@ function voice(s, a, b, redraw, end) {
     stopping = true; const m = MIC; MIC = null; tell("Checking…");
     try { await m.mic.stop(); marks(m.ses, true); m.ses.dispose(); } catch (e) { console.warn(e); }
     if (me !== micTok) return; V.on = false; V.used = true; const okN = R ? R.word.filter(x => x.s === "ok").length : 0; V.heard = R && okN >= Math.max(1, 0.4 * (R.last + 1)) ? okN : 0;
-    if (!V.heard) { V.used = false; V.bad = {}; V.list = []; V.msg = "I could not follow your voice. Try again closer to the phone, or tap Show."; }
+    if (!V.heard) { V.used = false; V.bad = {}; V.seen = {}; V.list = []; V.msg = "I could not follow your voice. Try again closer to the phone, or tap the words instead."; }
     else {
       const n = R.last, last = flat[n]; if (flat.length - 1 - n >= (flat.length > 4 ? 2 : 1)) { for (let y = last[1] < H.words(s, last[0]).length - 2 ? last[0] : last[0] + 1; y <= b; y++) if (!V.list.some(q => q.a === y && q.whole)) V.list.push({ a: y, k: 0, c: "stop" }); for (let i = n + 1; i < flat.length; i++) V.bad[flat[i].join(":")] = "skip"; }
       const sl = V.list.filter(q => q.c !== "vow").length, vo = V.list.length - sl; V.msg = sl ? `${pl(sl, "slip")} found${vo ? ", and vowels to check" : ""}` : vo ? "No wrong words. Check these vowels." : "No slips heard.";
@@ -385,7 +390,7 @@ function simList() {
 }
 function weakRun() {
   const l = Object.keys(S.weak).map(k => k.split(":").map(Number)).filter(([s, a]) => H.chunkOf(S, s, a)).sort((x, y) => S.weak[y.join(":")] - S.weak[x.join(":")]).slice(0, 6); if (!l.length) { S.weak = {}; save(); return draw(); }
-  const steps = l.flatMap(([s, i]) => [{ t: "echo", i, s, n: 1 }, { t: "hide", i, s, lv: 2 }].concat(i > 1 ? [{ t: "join", i, s }] : []));
+  const steps = l.flatMap(([s, i]) => [{ t: "echo", i, s, n: 1 }, { t: "hide", i, s, lv: 3 }].concat(i > 1 ? [{ t: "join", i, s }] : []));
   S.cur = null; const keep = l.slice(); const C = { kind: "weak", s: l[0][0], a: l[0][1], b: l[0][1], i: 0, tot: 0, steps: steps.concat({ t: "done" }) }; S.cur = C; session();
   view.leave = (f => () => { const fin = C.steps[C.i].t === "done"; if (fin) keep.forEach(([s, a]) => { const k = s + ":" + a; if (S.weak[k]) { S.weak[k]--; if (!S.weak[k]) delete S.weak[k]; } }); S.cur = null; f(); })(view.leave);
 }
@@ -395,11 +400,11 @@ function tMore() {
   const o = S.set, sel = (k, l) => `<select data-set="${k}" id="s-${k}">${l.map(([v, t]) => `<option value="${v}" ${String(o[k]) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select>`, row = (k, t, l) => `<div class="set"><label for="s-${k}">${t}</label>${sel(k, l)}</div>`, sw = (k, t, d) => `<button class="set sw" data-act="toggle" data-k="${k}" role="switch" aria-checked="${o[k]}"><span>${t}${d ? `<small>${d}</small>` : ""}</span><i></i></button>`;
   return `<header class="hd"><div><h1>Settings</h1></div></header>
   <section class="card"><h2>Each night</h2>${sizes()}${row("order", "Start from", [["short", "The short surahs"], ["long", "An-Naba"]])}</section>
-  <section class="card"><h2>Voice check</h2>${sw("voice", "Recite to the microphone", "Follows you and marks slips")}${o.voice ? sw("strict", "Check vowels too", "Shown as a hint, not counted as a miss") : ""}<details><summary>What it can and cannot catch</summary><p><b>Usually catches:</b> a skipped ayah, a skipped word, a wrong word, and stopping early. A very short word such as min can slip by.</p><p><b>Catches as a hint:</b> a wrong vowel, most of all at the end of a word. If you stop on the word, its last vowel is not checked.</p><p><b>Does not check:</b> tajweed, such as ghunna, madd and qalqala, or two letters that sound close, such as seen and sad.</p><p>Tested on recordings of three reciters with mistakes cut into them, it found all 30 skipped ayat, all 30 skipped words and 29 of 30 changed words, and wrongly marked 1 of 90 correct recitations. Those are clear, professional voices. Expect it to do less well with a quiet voice, a noisy room or fast recitation, and do not take a clean result as proof.</p></details><p class="fine">It runs on your phone and never saves or sends your voice. The first use downloads about 50 MB.</p></section>
+  <section class="card"><h2>Voice check</h2>${sw("voice", "Show the Recite button", "Optional. It follows your voice and marks slips")}${o.voice ? sw("strict", "Check vowels too", "Shown as a hint, not counted as a miss") : ""}<details><summary>What it can and cannot catch</summary><p><b>Usually catches:</b> a skipped ayah, a skipped word, a wrong word, and stopping early. A very short word such as min can slip by.</p><p><b>Catches as a hint:</b> a wrong vowel, most of all at the end of a word. If you stop on the word, its last vowel is not checked.</p><p><b>Does not check:</b> tajweed, such as ghunna, madd and qalqala, or two letters that sound close, such as seen and sad.</p><p>Tested on recordings of three reciters with mistakes cut into them, it found all 30 skipped ayat, all 30 skipped words and 29 of 30 changed words, and wrongly marked 1 of 90 correct recitations. Those are clear, professional voices. Expect it to do less well with a quiet voice, a noisy room or fast recitation, and do not take a clean result as proof.</p></details><p class="fine">It runs on your phone and never saves or sends your voice. The first use downloads about 50 MB.</p></section>
   <section class="card"><h2>Practice</h2>${row("rep", "Read aloud, times per ayah", [1, 2, 3, 4, 5, 7].map(n => [n, n]))}${sw("sound", "Play the reciter", "Adds listening to the sessions")}${o.sound ? row("rec", "Reciter", Object.entries(RECS).map(([k, r]) => [k, r.name])) + row("rate", "Speed", [[1, "Normal"], [0.8, "Slower"]]) + sw("turn", "Pause for my turn", "Leaves time to say the ayah after the reciter") + `<button class="ghost wide" data-act="keep">Keep the next portions' sound on this phone</button>` : ""}</section>
   <section class="card"><h2>Text</h2>${row("mean", "Under each ayah", [["words", "Meanings of hard words"], ["full", "Tafsir al-Muyassar"], ["off", "Nothing"]])}<div class="set"><label for="s-font">Quran text size</label><input id="s-font" type="range" min="22" max="46" value="${o.font}" data-set="font"></div>${quran(verse(97, 1), "sample")}${row("theme", "Colors", [["auto", "Same as phone"], ["light", "Light"], ["dark", "Dark"]])}</section>
   <section class="card"><h2>Your progress file</h2><p>Progress lives on this phone only. Save a file now and then, or to move to another phone.</p><div class="row"><button class="ghost" data-act="backup">Save a backup</button><button class="ghost" data-act="restore">Restore</button></div></section>
-  <section class="card"><h2>How it works</h2><details><summary>The daily rhythm</summary><p>In the evening you learn one portion: read it, read it aloud, recite with words hidden, then join each ayah to the one before. In the morning you recite it before seeing it. After that it comes back at 3, 7, 14 and 30 days, then every month. A missed ayah is practised right away and comes back the next day.</p></details><details><summary>Why it is built this way</summary><p>Recalling from memory, spacing the reviews, and saying the words aloud each helped memory in studies. The sources are in the research document you received with the app.</p></details><details><summary>Tips</summary><p>Recite to a teacher when you can: the app cannot correct your tajweed. Use your new ayat in prayer the same day.</p></details></section>
+  <section class="card"><h2>How it works</h2><details><summary>The daily rhythm</summary><p>In the evening you learn one portion: read it, read it aloud, say it with the words hidden, tapping them one by one or reciting to the microphone, then join each ayah to the one before. In the morning you recite it before seeing it. After that it comes back at 3, 7, 14 and 30 days, then every month. A missed ayah is practised right away and comes back the next day.</p></details><details><summary>Why it is built this way</summary><p>Recalling from memory, spacing the reviews, and saying the words aloud each helped memory in studies. The sources are in the research document you received with the app.</p></details><details><summary>Tips</summary><p>Recite to a teacher when you can: the app cannot correct your tajweed. Use your new ayat in prayer the same day.</p></details></section>
   <section class="card"><h2>Sources</h2><p class="fine">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani, copied without changes and compared with a second published copy. Hard words: As-Siraj fi Bayan Gharib al-Quran, from <a href="https://quranenc.com">QuranEnc</a>. Tafsir al-Muyassar: King Fahd Complex, from <a href="https://github.com/spa5k/tafsir_api">tafsir_api</a>. Recitations: <a href="https://everyayah.com">EveryAyah</a>. Word timings: <a href="https://github.com/muslimappuz/quran-word-timings">Quran Word Timings</a>, CC BY 4.0, matched to the Uthmani words. Voice check: <a href="https://github.com/yazinsai/tilawa">Tilawa</a>. Reading: Hafs from Asim.</p><button class="link danger" data-act="reset">Erase everything and start over</button><p class="fine">Version ${VER}</p></section><input type="file" id="file" accept=".json,application/json" hidden>`;
 }
 function backup() { const b = new Blob([JSON.stringify({ app: APP, v: 1, state: S })], { type: "application/json" }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `hifz-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Backup saved to your downloads."); }
