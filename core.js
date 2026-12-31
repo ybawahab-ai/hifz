@@ -32,8 +32,8 @@ const effort = (s, a) => { const n = words(s, a).length; return n > 18 ? 3 : n >
 const sum = (s, a, b) => { let t = 0; for (let i = a; i <= b; i++) t += effort(s, i); return t; };
 
 function fresh() {
-  return { v: 1, set: { size: 5, order: "short", rec: "muallim", rep: 3, turn: true, mean: "words", font: 30, voice: true, theme: "auto", rate: 1 },
-    ch: [], whole: {}, weak: {}, days: {}, next: null, adj: null, cur: null, setup: false, sim: { n: 0, ok: 0 }, id: 1, at: 0 };
+  return { v: 1, set: { size: 5, order: "short", rec: "muallim", rep: 3, turn: true, mean: "words", font: 30, voice: true, sound: false, strict: true, ready: false, theme: "auto", rate: 1 },
+    ch: [], whole: {}, weak: {}, days: {}, next: null, adj: null, cur: null, asked: {}, setup: false, sim: { n: 0, ok: 0 }, id: 1, at: 0 };
 }
 /* Anything read from storage or a backup goes through here. */
 function clean(x) {
@@ -44,7 +44,7 @@ function clean(x) {
   o.order = st.order === "long" ? "long" : "short";
   o.rec = ["muallim", "husary", "minshawi", "alafasy"].includes(st.rec) ? st.rec : "muallim";
   o.rep = int(st.rep, 1, 7, 3); o.turn = st.turn !== false; o.mean = ["words", "full", "off"].includes(st.mean) ? st.mean : "words";
-  o.font = int(st.font, 22, 46, 30); o.voice = st.voice !== false; o.theme = ["auto", "light", "dark"].includes(st.theme) ? st.theme : "auto";
+  o.font = int(st.font, 22, 46, 30); o.voice = st.voice !== false; o.sound = st.sound === true; o.strict = st.strict !== false; o.ready = st.ready === true; o.theme = ["auto", "light", "dark"].includes(st.theme) ? st.theme : "auto";
   o.rate = st.rate === 0.8 ? 0.8 : 1;
   const seen = {};
   (Array.isArray(x.ch) ? x.ch : []).forEach(c => {
@@ -56,6 +56,7 @@ function clean(x) {
   Object.entries(x.whole || {}).forEach(([k, w]) => { if (BY[k] && w) f.whole[k] = { box: int(w.box, 0, 5, 0), due: int(w.due, 1, 1e6, 1), last: int(w.last, 0, 1e6, 0) }; });
   Object.entries(x.weak || {}).forEach(([k, v]) => { const [s, a] = k.split(":").map(Number); if (BY[s] && a >= 1 && a <= len(s) && v > 0) f.weak[k] = Math.min(9, Math.round(v)) || 1; });
   Object.entries(x.days || {}).forEach(([k, v]) => { if (/^\d+$/.test(k) && v && typeof v === "object") f.days[k] = { n: int(v.n, 0, 999, 0), r: int(v.r, 0, 9999, 0), p: Array.isArray(v.p) ? v.p.filter(z => typeof z === "string").slice(0, 9) : [] }; });
+  Object.keys(x.asked || {}).forEach(k => { if (BY[k]) f.asked[k] = 1; });
   f.next = BY[x.next] ? +x.next : null;
   if (x.adj && BY[x.adj.s]) f.adj = { d: x.adj.d | 0, s: x.adj.s, a: x.adj.a | 0, b: x.adj.b | 0 };
   if (x.cur && Array.isArray(x.cur.steps) && x.cur.s && BY[x.cur.s]) f.cur = x.cur;

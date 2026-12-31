@@ -1,6 +1,6 @@
 (() => {
 "use strict";
-const KEY = "hifz.v1", APP = "hifz", VER = "20261230-1808";
+const KEY = "hifz.v1", APP = "hifz", VER = "20261231-0156";
 const $ = s => document.querySelector(s), app = $("#app"), nav = $("#nav");
 const RECS = {
   muallim: { name: "Al-Husary, teaching pace", dir: "Husary_Muallim_128kbps" },
@@ -104,29 +104,20 @@ function draw() { today = H.dayNum(Date.now()); document.documentElement.dataset
   app.innerHTML = { today: tToday, surahs: tSurahs, practice: tPractice, more: tMore }[tab]();
   nav.innerHTML = [["today", "Today"], ["surahs", "Surahs"], ["practice", "Practice"], ["more", "Settings"]].map(([k, l]) => `<button data-act="tab" data-k="${k}"${tab === k ? ' aria-current="page"' : ""}>${IC[k]}<span>${l}</span></button>`).join(""); }
 function open(v) { hush(); view = v; nav.hidden = true; history.pushState({ v: 1 }, ""); draw(); scrollTo(0, 0); }
-function close(fromPop) { if (!view) return; const v = view; hush(); micStop(true); awake(false); view = null; if (v.leave) v.leave(); if (!fromPop && history.state && history.state.v) { skipPop = true; history.back(); } draw(); scrollTo(0, 0); }
+function close(fromPop) { if (!view) return; const v = view; hush(); micStop(); awake(false); view = null; if (v.leave) v.leave(); if (!fromPop && history.state && history.state.v) { skipPop = true; history.back(); } draw(); scrollTo(0, 0); }
 let skipPop = false;
 addEventListener("popstate", () => { if (skipPop) { skipPop = false; return; } if (view) close(true); });
 const top_ = (title, sub, prog) => `<header class="bar"><button class="ib" data-act="close" aria-label="Close">${IC.x}</button><div><b>${title}</b>${sub ? `<small>${sub}</small>` : ""}</div></header>${prog == null ? "" : `<div class="prog"><i style="width:${Math.round(prog * 100)}%"></i></div>`}`;
 
 /* ================= first day ================= */
-let SU = { p: 0, k: {} };
 function setup() {
   nav.hidden = true; app.className = "setup";
-  if (SU.p === 0) {
-    app.innerHTML = `<h1>Juz 30, by heart</h1><p class="lead">Learn a few ayat at night, recite them the next morning, and review them just before they fade.</p>
+  app.innerHTML = `<h1>Juz 30, by heart</h1><p class="lead">Read a few ayat at night, then recite them from memory. The app listens and marks wrong words and skips.</p>
     <h2>How much each night?</h2>${sizes()}
     <h2>Start from</h2><div class="opts">${[["short", "The short surahs", "An-Nas, then back toward An-Naba"], ["long", "An-Naba", "In the order of the mushaf"]].map(([k, t, d]) => `<button class="opt" data-act="set" data-k="order" data-v="${k}" aria-pressed="${S.set.order === k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
-    <button class="big" data-act="su-next">Next</button>
+    <button class="big" data-act="su-done">Start</button>
+    <p class="fine">Already know some surahs? Open any surah, look at it, and decide there.</p>
     <p class="fine">Coming from another phone? <button class="link" data-act="restore">Restore a backup</button></p>`;
-  } else {
-    const n = Object.keys(SU.k).length;
-    app.innerHTML = `<h1>What do you already know?</h1><p class="lead">Tap each surah you have memorized. Tap again if it is rusty. They skip learning and go straight to review.</p>
-    <div class="legend"><span><i class="sw s1"></i>Know it well</span><span><i class="sw s2"></i>Rusty</span></div>
-    <div class="pick">${H.all().slice().reverse().map(x => `<button data-act="su-pick" data-s="${x.n}" class="k${SU.k[x.n] || 0}" aria-label="${x.en}${SU.k[x.n] === 1 ? ", know it well" : SU.k[x.n] === 2 ? ", rusty" : ""}"><span class="arn">${x.ar}</span><small>${x.en}</small></button>`).join("")}</div>
-    <p class="fine">Know only part of a surah? Leave it, and mark the ayat later in the Surahs tab.</p>
-    <div class="stick"><button class="ghost" data-act="su-back">Back</button><button class="big" data-act="su-done">${n ? `Start with ${pl(n, "surah")} known` : "Start from zero"}</button></div>`;
-  }
 }
 const sizes = () => `<div class="opts three">${[[3, "Light", "about 3 ayat"], [5, "Steady", "about 5 ayat"], [8, "Strong", "about 8 ayat"]].map(([k, t, d]) => `<button class="opt" data-act="set" data-k="size" data-v="${k}" aria-pressed="${S.set.size === k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div><p class="fine">A short surah stays in one piece, and a very long ayah counts as two or three.</p>`;
 
@@ -138,14 +129,14 @@ function tToday() {
   out.push(`<header class="hd"><div><h1>${hr >= 3 && hr < 12 ? "Good morning" : hr < 17 && hr >= 12 ? "Good afternoon" : "Good evening"}</h1><p>${total ? `${total} of 564 ayat by heart` : "Your first portion is ready"}</p></div>${week()}</header>`);
   if (cur) out.push(`<section class="card hot"><h2>Pick up where you stopped</h2><p>${title(cur)}</p><div class="row"><button class="big" data-act="resume">Continue</button><button class="ghost" data-act="dropcur">Discard</button></div></section>`);
   const first = m.length ? "m" : r.length ? "r" : "n";
-  if (m.length) out.push(`<section class="card ${first === "m" && !cur ? "hot" : ""}"><h2>Morning check</h2><p>${m.map(title).join(", ")}. Recite before you look or listen.</p><button class="big" data-act="rev" data-k="m">Recite from memory</button></section>`);
+  if (m.length) out.push(`<section class="card ${first === "m" && !cur ? "hot" : ""}"><h2>Morning check</h2><p>${m.map(title).join(", ")}. Recite before you look.</p><button class="big" data-act="rev" data-k="m">Recite from memory</button></section>`);
   if (r.length) out.push(`<section class="card ${first === "r" && !cur ? "hot" : ""}"><h2>Review</h2><p>${ayt(H.ayat(r))} in ${pl(r.length, "portion")}, about ${pl(Math.max(1, Math.round(H.ayat(r) * 11 / 60)), "minute")}.</p><ul class="mini">${r.slice(0, 5).map(x => `<li><span class="arn">${H.surah(x.s).ar}</span> ${name(x.s)}, ${range(x.s, x.a, x.b)}</li>`).join("")}${r.length > 5 ? `<li class="dim">and ${r.length - 5} more</li>` : ""}</ul><button class="big" data-act="rev" data-k="r">Start review</button></section>`);
   if (p) {
     const again = d.n > 0, q = `<span class="arn xl">${H.surah(p.s).ar}</span><p class="pt">${name(p.s)}, ${range(p.s, p.a, p.b)}</p>`;
     if (heavy && !S.over) out.push(`<section class="card"><h2>New ayat can wait</h2><p>Your reviews have piled up. Finish some first, so you keep what you learned.</p><button class="ghost" data-act="over">Learn new ayat anyway</button></section>`);
     else out.push(`<section class="card ${first === "n" && !cur && !again ? "hot" : ""}"><h2>${again ? "Done for tonight. Want one more?" : "Tonight's new portion"}</h2>${q}${quran(verse(p.s, p.a, { num: false }), "peek")}
       <div class="row adj"><button class="ghost sm" data-act="adj" data-d="-1" ${p.b <= p.a ? "disabled" : ""}>One ayah less</button><button class="ghost sm" data-act="adj" data-d="1" ${p.b >= p.max ? "disabled" : ""}>One ayah more</button></div>
-      <button class="${again ? "ghost wide" : "big"}" data-act="learn">${again ? "Learn another portion" : "Start learning"}</button><p class="fine">Best in the evening, close to sleep. To pick another surah, open it in Surahs.</p></section>`);
+      <button class="${again ? "ghost wide" : "big"}" data-act="learn">${again ? "Learn another portion" : "Start learning"}</button>${H.count(S, p.s) ? "" : `<p class="mid"><button class="link" data-act="surah" data-s="${p.s}">I may already know this surah</button></p>`}<p class="fine">Best in the evening, close to sleep. To pick another surah, open it in Surahs.</p></section>`);
   } else out.push(`<section class="card hot"><h2>Juz 30 is complete</h2><p>All 564 ayat are in your review calendar. Keep it alive with the reviews and in your prayers.</p></section>`);
   if (!l.length && total) { const nx = S.ch.map(c => c.due).concat(Object.values(S.whole).map(w => w.due)).sort((a, b) => a - b)[0]; out.push(`<p class="fine mid">No reviews left today. The next one is ${when(nx)}.</p>`); }
   const pr = prayers(); if (pr.length) out.push(`<section class="card"><h2>Recite in your prayers</h2><p>Portions that need use today. Tick them as you go.</p><ul class="ticks">${pr.map(x => { const k = x.s + ":" + x.a + "-" + x.b, on = d.p && d.p.includes(k); return `<li><button data-act="pray" data-k="${k}" aria-pressed="${!!on}"><i></i><span>${name(x.s)}, ${range(x.s, x.a, x.b)}</span><span class="arn">${H.surah(x.s).ar}</span></button></li>`; }).join("")}</ul></section>`);
@@ -165,27 +156,31 @@ function map() { return `<div class="map" dir="rtl">${H.all().map(x => { const n
 
 /* ================= Surahs ================= */
 function tSurahs() {
-  return `<header class="hd"><div><h1>Surahs</h1><p>${left()}</p></div></header>${map()}<p class="fine">A dot means a review is due. Tap a surah to read, listen, or mark it as already memorized.</p>
+  return `<header class="hd"><div><h1>Surahs</h1><p>${left()}</p></div></header>${map()}<p class="fine">A dot means a review is due. Open a surah to look at it and say if you already know it.</p>
   <ul class="list">${H.all().slice().reverse().map(x => { const n = H.count(S, x.n), t = x.a.length; return `<li><button data-act="surah" data-s="${x.n}"><span class="no">${x.n}</span><span class="gr"><b>${x.en}</b><small>${n === t ? "Known" : n ? `${n} of ${t} ayat` : ayt(t)}</small></span><span class="arn">${x.ar}</span></button></li>`; }).join("")}</ul>`;
 }
 function surahView(s) {
-  let sel = null, playing = 0, mark = false;
+  let sel = null, playing = 0, mark = false, test = null, asking = !S.asked[s] && !H.count(S, s);
   const v = { draw() {
     const x = H.surah(s), t = x.a.length, k = H.knownSet(S, s), n = H.count(S, s), full = n === t, nx = H.nextSurah(S) === s; app.className = "surah";
+    if (test) { app.className = "ses"; app.innerHTML = top_("Test yourself", x.en) + `<p class="how">Recite it from memory. This does not change your plan.</p>` + test.html() + `<div class="stick">${test.foot()}</div>`; return; }
     app.innerHTML = top_(x.en, `${ayt(t)}${n && !full ? `, ${n} known` : full ? ", known" : ""}`) + `<div class="acts">
-      <button class="ghost" data-act="sv-play">${playing ? IC.stop + "Stop" : IC.play + "Listen"}</button>${full ? "" : `<button class="ghost" data-act="sv-next" ${nx ? "disabled" : ""}>${nx ? "Next to learn" : "Learn this next"}</button>`}${n ? `<button class="ghost" data-act="sv-recite">Recite it</button>` : ""}</div>
-      ${full ? "" : `<section class="card known"><h2>Already memorized?</h2>${mark ? `<p>How far do you know it?</p><label class="num2">Up to ayah <select id="kto">${x.a.map((_, i) => `<option ${i + 1 === t ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label><div class="row"><button class="big" data-act="sv-know" data-r="0">I know it well</button><button class="ghost" data-act="sv-know" data-r="1">It is rusty</button></div><p class="fine">It skips learning. Known well: first review in a few days. Rusty: review starts today.</p>` : `<button class="ghost wide" data-act="sv-mark">I already know this surah, or part of it</button>`}</section>`}
-      <p class="fine mid">Tap an ayah for its meaning and to hear it.</p>
-      ${quran(`<p class="bas">${H.basmala()}</p>` + x.a.map((_, i) => `<button class="line${k[i + 1] ? " kn" : ""}${sel === i + 1 ? " sel" : ""}${S.weak[s + ":" + (i + 1)] ? " wk" : ""}" data-act="sv-a" data-a="${i + 1}">${verse(s, i + 1)}</button>${sel === i + 1 ? `<div class="under" dir="ltr">${H.surah(s).a[i].g ? `<p class="mean" dir="rtl" lang="ar">${esc(H.surah(s).a[i].g)}</p>` : ""}${mean(s, i + 1, true)}<div class="row"><button class="ghost sm" data-act="sv-hear" data-a="${i + 1}">${IC.play}Hear it</button><button class="ghost sm" data-act="sv-from" data-a="${i + 1}">Play from here</button></div></div>` : ""}`).join(""), "read")}
-      ${n ? `<section class="card"><h2>Review dates</h2><ul class="mini">${S.ch.filter(c => c.s === s).sort((a, b) => a.a - b.a).map(c => `<li>${range(s, c.a, c.b).replace(/^./, z => z.toUpperCase())}: ${when(c.due)}</li>`).join("")}${S.whole[s] ? `<li>All together: ${when(S.whole[s].due)}</li>` : ""}</ul><button class="link" data-act="sv-forget">Mark as not memorized</button></section>` : ""}`;
+      ${S.set.sound ? `<button class="ghost" data-act="sv-play">${playing ? IC.stop + "Stop" : IC.play + "Listen"}</button>` : ""}${full ? "" : `<button class="ghost" data-act="sv-next" ${nx ? "disabled" : ""}>${nx ? "Next to learn" : "Learn this next"}</button>`}<button class="ghost" data-act="${n ? "sv-recite" : "sv-test"}">${n ? "Recite it" : "Test myself"}</button></div>
+      ${full || asking ? "" : `<section class="card known">${mark ? `<h2>How far do you know it?</h2><label class="num2">Up to ayah <select id="kto">${x.a.map((_, i) => `<option ${i + 1 === t ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label><div class="row"><button class="big" data-act="sv-know" data-r="0">I know it well</button><button class="ghost" data-act="sv-know" data-r="1">It is rusty</button></div><p class="fine">Known well: first review in a few days. Rusty: review starts today.</p>` : `<button class="ghost wide" data-act="sv-mark">I already know this surah, or part of it</button>`}</section>`}
+      <p class="fine mid">Tap an ayah for its meaning${S.set.sound ? " and to hear it" : ""}.</p>
+      ${quran(`<p class="bas">${H.basmala()}</p>` + x.a.map((_, i) => `<button class="line${k[i + 1] ? " kn" : ""}${sel === i + 1 ? " sel" : ""}${S.weak[s + ":" + (i + 1)] ? " wk" : ""}" data-act="sv-a" data-a="${i + 1}">${verse(s, i + 1)}</button>${sel === i + 1 ? `<div class="under" dir="ltr">${H.surah(s).a[i].g ? `<p class="mean" dir="rtl" lang="ar">${esc(H.surah(s).a[i].g)}</p>` : ""}${mean(s, i + 1, true)}${S.set.sound ? `<div class="row"><button class="ghost sm" data-act="sv-hear" data-a="${i + 1}">${IC.play}Hear it</button><button class="ghost sm" data-act="sv-from" data-a="${i + 1}">Play from here</button></div>` : ""}</div>` : ""}`).join(""), "read")}
+      ${n ? `<section class="card"><h2>Review dates</h2><ul class="mini">${S.ch.filter(c => c.s === s).sort((a, b) => a.a - b.a).map(c => `<li>${range(s, c.a, c.b).replace(/^./, z => z.toUpperCase())}: ${when(c.due)}</li>`).join("")}${S.whole[s] ? `<li>All together: ${when(S.whole[s].due)}</li>` : ""}</ul><button class="link" data-act="sv-forget">Mark as not memorized</button></section>` : ""}${asking ? `<div class="stick askbar"><p>Do you know ${x.en} by heart?</p><div><button data-act="sv-ans" data-r="no">Not yet</button><button data-act="sv-ans" data-r="part">Part of it</button><button data-act="sv-ans" data-r="1">Rusty</button><button data-act="sv-ans" data-r="0" class="yes">Yes, well</button></div></div>` : ""}`;
   }, act: {
     "sv-play": async () => { if (playing) { hush(); playing = 0; return v.draw(); } from(1); },
     "sv-from": e => from(+e.dataset.a),
     "sv-hear": async e => { const r = await say(s, +e.dataset.a, ".read"); if (r === "fail") noSound(); },
     "sv-a": e => { const a = +e.dataset.a; if (playing) { hush(); playing = 0; } sel = sel === a ? null : a; const y = scrollY; v.draw(); scrollTo(0, y); },
     "sv-next": () => { S.next = s; S.adj = null; save(); toast(`${name(s)} is next to learn.`); v.draw(); },
+    "sv-ans": e => { const r = e.dataset.r; S.asked[s] = 1; asking = false; if (r === "0" || r === "1") { H.markKnown(S, s, 1, H.len(s), r === "1", today); toast(r === "1" ? `${name(s)} is in your reviews from today.` : `${name(s)} is marked as known. First review in a few days.`); } else if (r === "part") mark = true; else toast("It stays in your list to learn."); save(); v.draw(); if (mark) scrollTo(0, 0); },
+    "sv-test": () => { test = recall({ s, a: 1, b: H.len(s) }); v.draw(); scrollTo(0, 0); },
+    "r-save": () => { const m = test.missed(); test = null; v.draw(); scrollTo(0, 0); toast(m.length ? `${ayt(m.length)} to fix. Say how well you know it.` : "No slips. Say how well you know it."); if (!S.asked[s]) asking = true; v.draw(); },
     "sv-mark": () => { mark = true; v.draw(); },
-    "sv-know": e => { const to = +$("#kto").value, r = e.dataset.r === "1", n = H.markKnown(S, s, 1, to, r, today); save(); mark = false; v.draw(); toast(`${ayt(n)} added to your reviews.`); },
+    "sv-know": e => { const to = +$("#kto").value, r = e.dataset.r === "1", n = H.markKnown(S, s, 1, to, r, today); save(); S.asked[s] = 1; save(); mark = false; v.draw(); toast(`${ayt(n)} added to your reviews.`); },
     "sv-recite": () => { const k = H.knownSet(S, s); let a = 1; while (!k[a]) a++; let b = a; while (k[b + 1]) b++; const ids = S.ch.filter(c => c.s === s && c.a >= a && c.b <= b).map(c => c.id); close(); startReview([{ s, a, b, ids, whole: b - a + 1 === H.len(s) }]); },
     "sv-forget": () => ask(`Mark ${name(s)} as not memorized?`, "Its review dates are removed, and it goes back to the list to learn.", "Mark as not memorized", () => { H.forget(S, s, 1, H.len(s)); save(); v.draw(); })
   }, leave() { playing = 0; } };
@@ -206,25 +201,28 @@ function startReview(q) { S.cur = { kind: "rev", s: q[0].s, a: q[0].a, b: q[0].b
 function session() {
   const C = S.cur; let L = {};                       // L = state of the step on screen
   const st = () => C.steps[C.i], at = () => { const x = st(); return x && x.it ? x.it : { s: x && x.s || C.s, a: C.a, b: C.b }; };
-  const enter = () => { hush(); micStop(true); L = {}; const x = st(); if (x.t === "echo") { L.r = 0; } if (x.t === "hide") { const n = H.words(x.s || C.s, x.i).length; L.lv = n < 2 ? 3 : x.lv || (n < 4 ? 2 : 1); }; if (x.t === "full" || x.t === "recite" || x.t === "join") L.R = recall(rangeOf(x)); };
+  const enter = () => { hush(); micStop(); L = {}; const x = st(); if (x.t === "echo") { L.r = 0; } if (x.t === "hide") { const n = H.words(x.s || C.s, x.i).length; L.lv = n < 2 ? 3 : x.lv || (n < 4 ? 2 : 1); }; if (x.t === "full" || x.t === "recite" || x.t === "join") L.R = recall(rangeOf(x)); };
   const rangeOf = x => x.t === "recite" ? x.it : x.t === "join" ? { s: x.s || C.s, a: x.i - 1, b: x.i } : { s: C.s, a: C.a, b: C.b };
   const go = () => { C.i++; const x = st(); if (x && x.t === "done") finish(); if (x && x.t === "recite") { C.s = x.it.s; C.a = x.it.a; C.b = x.it.b; } save(); enter(); v.draw(); scrollTo(0, 0); auto(); };
-  const auto = () => { const x = st(); if (x.t === "listen") return; if (x.t === "echo") A["echo"](); };
+  const auto = () => { const x = st(); if (x.t === "listen") return; if (x.t === "echo" && S.set.sound) A["echo"](); };
   function finish() { if (C.kind === "learn" && !C.saved) { H.learned(S, C.s, C.a, C.b, today); C.saved = true; } }
   const v = { draw() {
     const x = st(), n = C.steps.length; app.className = "ses"; const s = x.s || C.s;
     const head = (h, sub) => top_(h, sub, C.i / Math.max(1, n - 1));
     const foot = h => `<div class="stick">${h}</div>`;
-    if (x.t === "listen") app.innerHTML = head("Listen first", title(C)) + `<p class="how">Follow the words with your eyes, and read what they mean.</p>` +
+    if (x.t === "listen" && !S.set.sound) app.innerHTML = head("Read first", title(C)) + `<p class="how">Read it slowly once or twice, with the meaning.</p><div class="lis">${C.a === 1 ? quran(H.basmala(), "bas") : ""}${seq(C.a, C.b).map(i => `<div class="vb">${quran(verse(C.s, i))}${mean(C.s, i)}</div>`).join("")}</div>` + foot(`<button class="big" data-act="go">I read it</button>`);
+    else if (x.t === "echo" && !S.set.sound) { const N = x.n || S.set.rep; app.innerHTML = head("Read aloud", `${name(s)}, ayah ${x.i}`) + `<p class="how">Read it aloud ${N === 1 ? "once" : N + " times"}, looking at the words. Tap after each one.</p><div class="one">${quran(verse(s, x.i), "lg")}${mean(s, x.i)}</div><div class="turn"><span class="dots">${seq(1, N).map(k => `<i class="${k <= L.r ? "on" : ""}"></i>`).join("")}</span></div>` + foot(`<button class="ghost" data-act="go">Skip</button><button class="big" data-act="read1">I read it${N > 1 ? ` (${Math.min(N, L.r + 1)} of ${N})` : ""}</button>`); }
+    else if (x.t === "listen") app.innerHTML = head("Listen first", title(C)) + `<p class="how">Follow the words with your eyes, and read what they mean.</p>` +
       `<div class="lis">${C.a === 1 ? quran(H.basmala(), "bas") : ""}${seq(C.a, C.b).map(i => `<div class="vb">${quran(verse(C.s, i))}${mean(C.s, i)}</div>`).join("")}</div>` + foot(`<button class="ghost" data-act="listen">${L.on ? IC.stop + "Stop" : IC.play + (L.did ? "Again" : "Listen")}</button><button class="big" data-act="go">Next</button>`);
     else if (x.t === "echo") { const N = x.n || S.set.rep; app.innerHTML = head("Repeat aloud", `${name(s)}, ayah ${x.i}`) + `<p class="how">Listen, then say it yourself, ${N} times.</p><div class="one">${quran(verse(s, x.i), "lg")}${mean(s, x.i)}</div><div class="turn ${L.st || ""}"><b>${L.st === "me" ? "Your turn, aloud" : L.st === "he" ? "Listen" : L.fin ? "Well done" : "Ready"}</b><span class="dots">${seq(1, N).map(k => `<i class="${k <= L.r ? "on" : ""}"></i>`).join("")}</span><div class="tb"><i id="tb"></i></div></div>` + foot(`<button class="ghost" data-act="echo">${L.on ? IC.stop + "Stop" : IC.play + (L.fin ? "Again" : "Play")}</button><button class="big" data-act="go">${L.fin ? "Next: from memory" : "Next"}</button>`); }
-    else if (x.t === "hide") { const lab = ["", "Some words are hidden", "Only the first word", "Nothing shown"][L.lv]; app.innerHTML = head("From memory", `${name(s)}, ayah ${x.i}`) + `<p class="how">${lab}. Recite the whole ayah, then check.</p><div class="lv">${[1, 2, 3].map(k => `<i class="${k <= L.lv ? "on" : ""}"></i>`).join("")}</div><div class="one">${quran(verse(s, x.i, { cls: i => L.show ? (L.peek && L.peek[i] ? "pk" : "") : hid(s, x.i, i, L.lv) && !(L.peek && L.peek[i]) ? "hid" : L.peek && L.peek[i] ? "pk" : "", tap: L.show ? "" : "peek" }), "lg")}${L.show ? "" : `<p class="fine mid">Stuck? Tap a hidden word to see it.</p>`}</div>` +
-      foot(L.show ? `<button class="ghost" data-act="h-miss">Not yet</button><button class="big" data-act="h-ok">I had it</button>` : `<button class="ghost" data-act="h-hear">${IC.play}Hear it</button><button class="big" data-act="h-show">Show and check</button>`); }
+    else if (x.t === "hide") { const lab = ["", "Some words are hidden", "Only the first word", "Nothing shown"][L.lv], V = L.V, on = V && V.on;
+      app.innerHTML = head("From memory", `${name(s)}, ayah ${x.i}`) + `<p class="how">${lab}. Recite the whole ayah.</p><div class="lv">${[1, 2, 3].map(k => `<i class="${k <= L.lv ? "on" : ""}"></i>`).join("")}</div><div class="one">${quran(verse(s, x.i, { cls: i => { const k = x.i + ":" + i; if (V && V.bad[k]) return V.bad[k]; if (L.show) return L.peek && L.peek[i] ? "pk" : ""; if (V && V.seen[k]) return ""; return hid(s, x.i, i, L.lv) ? (L.peek && L.peek[i] ? "pk" : "hid") : ""; }, tap: L.show || on ? "" : "peek" }), "lg")}${L.show || on ? "" : `<p class="fine mid">Stuck? Tap a hidden word to see it.</p>`}</div>${V ? V.note() : ""}` +
+      foot(on ? `<button class="big" data-act="h-micstop">${IC.stop}I finished</button>` : L.show ? `<button class="ghost" data-act="h-miss">${V && V.used ? "Try again" : "Not yet"}</button><button class="big" data-act="h-ok">I had it</button>` : S.set.voice ? `<button class="ghost" data-act="h-show">Show it</button><button class="big" data-act="h-mic">${IC.mic}Recite</button>` : `${S.set.sound ? `<button class="ghost" data-act="h-hear">${IC.play}Hear it</button>` : ""}<button class="big" data-act="h-show">Show and check</button>`); }
     else if (x.t === "join" || x.t === "full" || x.t === "recite") {
       const R = L.R, h = x.t === "join" ? ["Join them", `Ayah ${x.i - 1} into ayah ${x.i}, without stopping.`] : x.t === "full" ? ["The whole portion", "Recite it all from memory, once."] : [x.it.morning ? "Morning check" : x.it.whole ? "Whole surah" : "Review", "Recite aloud from memory, then check."];
       app.innerHTML = head(h[0], `${title(at().ids ? at() : { s: R.s, a: R.a, b: R.b })}${C.tot ? `, ${Math.min(C.tot, C.steps.slice(0, C.i + 1).filter(z => z.t === "recite").length)} of ${C.tot}` : ""}`) + `<p class="how">${h[1]}</p>` + R.html() + foot(R.foot());
     } else if (x.t === "done") {
-      if (C.kind === "learn") { const full = H.done(S, C.s); app.innerHTML = `<div class="end"><span class="arn xl">${H.surah(C.s).ar}</span><h1>${full ? `${name(C.s)} is complete` : `${ayt(C.b - C.a + 1)} learned`}</h1><p>Recite ${C.b > C.a ? "them" : "it"} once more before you sleep. The app asks you again in the morning, before you see the text.</p>${quran(seq(C.a, C.b).map(i => verse(C.s, i)).join(" "), "read")}<button class="big" data-act="fin">Finish</button><button class="ghost wide" data-act="hearall">${IC.play}Hear it all once</button></div>`; }
+      if (C.kind === "learn") { const full = H.done(S, C.s); app.innerHTML = `<div class="end"><span class="arn xl">${H.surah(C.s).ar}</span><h1>${full ? `${name(C.s)} is complete` : `${ayt(C.b - C.a + 1)} learned`}</h1><p>Recite ${C.b > C.a ? "them" : "it"} once more before you sleep. The app asks you again in the morning, before you see the text.</p>${quran(seq(C.a, C.b).map(i => verse(C.s, i)).join(" "), "read")}<button class="big" data-act="fin">Finish</button>${S.set.sound ? `<button class="ghost wide" data-act="hearall">${IC.play}Hear it all once</button>` : ""}</div>`; }
       else { const w = (C.missed || []); app.innerHTML = `<div class="end"><h1>Review done</h1><p>${pl(C.tot, "portion")} recited${w.length ? `, ${ayt(w.length)} to repeat tomorrow` : " without a miss"}.</p>${w.length ? `<ul class="mini">${w.map(([s, a]) => `<li>${name(s)}, ayah ${a}</li>`).join("")}</ul>` : ""}<button class="big" data-act="fin">Finish</button></div>`; }
     }
   }, leave() { if (S.cur && st().t === "done") S.cur = null; save(); }, act: null };
@@ -239,21 +237,24 @@ function session() {
         if (S.set.turn) { L.st = "me"; v.draw(); const ms = Math.max(2200, (el.duration || 3) * 1000 / S.set.rate * 1.15 + 600), b = $("#tb"); if (b) { b.style.transition = `width ${ms}ms linear`; b.getBoundingClientRect(); b.style.width = "100%"; } if (!await wait(ms) || !alive()) return; } else if (!await wait(500) || !alive()) return;
         L.r = k; }
       L.on = false; L.st = ""; L.fin = true; v.draw(); },
+    read1: () => { const x = st(); L.r++; if (L.r >= (x.n || S.set.rep)) return go(); v.draw(); },
+    "h-mic": () => { const x = st(), s = x.s || C.s, me = L; const V = L.V = voice(s, x.i, x.i, () => { if (me === L && view === v) { const y = scrollY; v.draw(); scrollTo(0, y); } }, () => { if (me !== L || view !== v) return; if (!V.used) return; if (!V.list.length && V.heard) { L.right = true; toast(L.lv < 3 ? "Right. Now with less help." : "Right."); return A["h-ok"](); } L.show = true; }); V.start(); },
+    "h-micstop": () => L.V && L.V.stop(),
     peek: e => { if (!e.classList.contains("hid")) return; (L.peek = L.peek || {})[+e.dataset.w] = 1; v.draw(); },
     "h-show": () => { hush(); L.show = true; v.draw(); },
     "h-hear": async () => { const x = st(); const r = await say(x.s || C.s, x.i, ".one"); if (r === "fail") noSound(); },
     "h-ok": () => { hush(); if (L.lv >= 3) return go(); L = { lv: L.lv + 1 }; v.draw(); },
-    "h-miss": async () => { const x = st(); L = { lv: Math.max(1, L.lv - 1) }; v.draw(); const r = await say(x.s || C.s, x.i, ".one"); if (r === "fail") noSound(); },
+    "h-miss": async () => { const x = st(), V = L.V && L.V.used; L = { lv: V ? L.lv : Math.max(1, L.lv - 1) }; v.draw(); if (!S.set.sound) return; const r = await say(x.s || C.s, x.i, ".one"); if (r === "fail") noSound(); },
     "r-save": () => {
       const x = st(), R = L.R, miss = R.missed(); hush();
-      if (x.t === "join") { if (miss.length) { L.R = recall(rangeOf(x)); toast("Listen to the join once, then try again."); v.draw(); sayRun(R.s, R.a, R.b, ".rec"); return; } return go(); }
+      if (x.t === "join") { if (miss.length) { if (!S.set.sound) { C.steps.splice(C.i, 0, { t: "echo", i: x.i - 1, s: R.s, n: 1 }, { t: "echo", i: x.i, s: R.s, n: 1 }); enter(); save(); toast("Read both ayat once, then try again."); return v.draw(); } L.R = recall(rangeOf(x)); toast("Listen to the join once, then try again."); v.draw(); sayRun(R.s, R.a, R.b, ".rec"); return; } return go(); }
       if (x.t === "full") { if (miss.length) C.steps.splice(C.i + 1, 0, ...fix(R.s, miss, C.a), { t: "full" }); return go(); }
       H.grade(S, x.it, miss, today); if (miss.length) { C.missed = (C.missed || []).concat(miss.map(a => [R.s, a])); C.steps.splice(C.i + 1, 0, ...fix(R.s, miss, R.a)); } go();
     }
   };
   /* what to do with a missed ayah right away: hear it, recite it hidden, join it to the one before */
   const fix = (s, miss, a0) => miss.flatMap(i => [{ t: "echo", i, s, n: 2 }, { t: "hide", i, s, lv: 2 }].concat(i > a0 ? [{ t: "join", i, s }] : []));
-  enter(); open(v); awake(true); if (st().t === "echo") A.echo();
+  enter(); open(v); awake(true); if (st().t === "echo" && S.set.sound) A.echo(); if (S.set.voice && S.set.ready) loadVoice(() => {}).catch(() => {});
 }
 const seq = (a, b) => { const l = []; for (let i = a; i <= b; i++) l.push(i); return l; };
 /* hidden words: level 1 hides every other word, 2 all but the first, 3 everything */
@@ -266,13 +267,13 @@ function recall({ s, a, b, cue }) {
   const R = REC = { s, a, b, missed: () => [...miss].sort((x, y) => x - y),
     html() {
       const all = open_ >= n;
-      return `<div class="rec">${a === 1 && !cue ? quran(H.basmala(), "bas") : ""}${seq(a, b).map(i => { const o = i - a < open_, w = H.words(s, i); return `<button class="rl${o ? " o" : ""}${miss.has(i) ? " miss" : ""}" ${o ? `data-act="r-mark" data-a="${i}" aria-pressed="${miss.has(i)}"` : `data-act="r-open"`} aria-label="Ayah ${i}${o ? (miss.has(i) ? ", missed" : ", tap if you missed it") : ", hidden"}">${quran(verse(s, i, { cls: k => o ? (V && V.bad[i + ":" + k] ? "bad" : "") : V && V.seen[i + ":" + k] ? (V.bad[i + ":" + k] ? "bad" : "vis") : hint && i === a + open_ && k < hint ? "pk" : "hid" }))}</button>`; }).join("")}</div>` +
-        (V && V.on ? `<p class="mic on"><i></i>${V.msg}</p>` : V && V.msg ? `<p class="mic">${V.msg}</p>` : "") +
-        (all ? `<p class="fine mid">Tap every ayah where you slipped or got stuck.${V && V.used ? " The voice check misses some mistakes, so trust your own ear too." : ""}</p>` : S.set.voice && !(V && V.on) ? `<p class="mid"><button class="link" data-act="r-mic">${IC.mic}Check my voice instead</button></p>` : "");
+      return `<div class="rec">${a === 1 && !cue ? quran(H.basmala(), "bas") : ""}${seq(a, b).map(i => { const o = i - a < open_; return `<button class="rl${o ? " o" : ""}${miss.has(i) ? " miss" : ""}" ${o ? `data-act="r-mark" data-a="${i}" aria-pressed="${miss.has(i)}"` : V && V.on ? "" : `data-act="r-open"`} aria-label="Ayah ${i}${o ? (miss.has(i) ? ", missed" : ", tap if you missed it") : ", hidden"}">${quran(verse(s, i, { cls: k => { const q = i + ":" + k; if (V && V.bad[q]) return V.bad[q]; return o || V && V.seen[q] ? "" : hint && i === a + open_ && k < hint ? "pk" : "hid"; } }))}</button>`; }).join("")}</div>` + (V ? V.note() : "") +
+        (all ? `<p class="fine mid">${V && V.used ? "Tap an ayah to change its mark. The check can miss mistakes, so trust your own ear too." : "Tap every ayah where you slipped or got stuck."}</p>` : "");
     },
     foot() {
       if (V && V.on) return `<button class="big" data-act="r-micstop">${IC.stop}I finished</button>`;
-      if (open_ >= n) return `<button class="ghost" data-act="r-hear">${IC.play}Compare</button><button class="big" data-act="r-save">${miss.size ? `Save, ${miss.size} missed` : "All correct"}</button>`;
+      if (open_ >= n) return `${V && V.used ? `<button class="ghost" data-act="r-again">Again</button>` : S.set.sound ? `<button class="ghost" data-act="r-hear">${IC.play}Compare</button>` : ""}<button class="big" data-act="r-save">${miss.size ? `Save, ${miss.size} missed` : "All correct"}</button>`;
+      if (S.set.voice) return `<button class="ghost" data-act="r-hint">Next word</button><button class="ghost" data-act="r-all">${n > 1 ? "Show all" : "Show it"}</button><button class="big" data-act="r-mic">${IC.mic}Recite</button>`;
       return `<button class="ghost" data-act="r-hint">Next word</button><button class="ghost" data-act="r-open">${n > 1 ? "Show ayah" : "Show it"}</button><button class="big" data-act="r-all">${n > 1 ? "Show all" : "Check"}</button>`;
     },
     act: {
@@ -280,41 +281,86 @@ function recall({ s, a, b, cue }) {
       "r-open": () => { open_++; hint = 0; redraw(); }, "r-all": () => { open_ = n; hint = 0; redraw(); },
       "r-mark": e => { const i = +e.dataset.a; miss.has(i) ? miss.delete(i) : miss.add(i); redraw(); },
       "r-hear": () => sayRun(s, a, b, ".rec"),
-      "r-mic": async () => { V = { on: true, seen: {}, bad: {}, msg: "Getting ready…", used: true }; redraw();
-        const r = await micStart(s, a, b, { msg: m => { if (V) { V.msg = m; const e = document.querySelector(".mic"); if (e) e.innerHTML = "<i></i>" + m; } }, at: (i, k) => { if (i < a || i > b) return; for (let y = a; y <= i; y++) for (let z = 0; z < (y < i ? H.words(s, y).length : k + 1); z++) V.seen[y + ":" + z] = 1; redraw(); }, bad: l => { V.bad = {}; l.forEach(([i, k]) => { if (i >= a && i <= b) { V.bad[i + ":" + k] = 1; } }); redraw(); } });
-        if (r !== true && V) { V.on = false; V.used = false; V.msg = r; redraw(); } },
-      "r-micstop": async () => { V.msg = "Checking…"; redraw(); const l = await micStop(); if (REC !== R) return; V.on = false; V.bad = {}; (l || []).forEach(([i, k]) => { if (i >= a && i <= b) { V.bad[i + ":" + k] = 1; miss.add(i); } });
-        const heard = Object.keys(V.seen).length; if (!heard) { V.msg = "I could not follow your voice. Check the text yourself, or try again closer to the phone."; V.used = false; return redraw(); }
-        let last = a; for (const k in V.seen) last = Math.max(last, +k.split(":")[0]); V.msg = miss.size ? `Marked ${ayt(miss.size)}. Tap to change.` : last < b ? `I followed you to ayah ${last}. Mark the rest yourself.` : "No mistakes heard."; open_ = n; redraw(); }
+      "r-again": () => { V = null; open_ = 0; miss = new Set(); hint = 0; redraw(); },
+      "r-mic": () => { V = voice(s, a, b, redraw, () => { if (REC !== R || !V.used) return; if (V.heard) { V.list.forEach(m => m.c !== "vow" && miss.add(m.a)); open_ = n; } }); V.start(); },
+      "r-micstop": () => V && V.stop()
     } };
   const redraw = () => { if (REC !== R || !view) return; const y = scrollY; view.draw(); scrollTo(0, y); };
   return R;
 }
 
 /* ================= voice check (Tilawa, runs on the phone) ================= */
-let TL = null, MIC = null, micTok = 0;
-async function micStart(s, a, b, cb) {
-  hush(); const me = ++micTok; const gone = () => me !== micTok;
-  try {
-    if (!navigator.mediaDevices) return "This browser has no microphone access.";
-    if (!TL) { cb.msg("Loading the voice check. The first time is about 50 MB."); const m = await import("./vendor/tilawa.js?v=" + VER); TL = await m.createTilawa({ telemetry: false, onProgress: p => cb.msg(`Loading the voice check: ${Math.round((p.fraction || 0) * 100)}%`) }); }
-    if (gone()) return "Stopped.";
-    const ses = TL.startMemorization({ surah: s, fromAyah: a, toAyah: b }, { confirm: { after: "next-word" } }), list = () => ses.mistakes().map(e => e.location).filter(w => w && w.surah === s).map(w => [w.ayah, w.word - 1]);
-    ses.subscribe(e => { if (gone()) return; if (e.type === "position" && e.state === "locked" && e.observed && e.observed[0]) { const w = e.observed[0].word; if (w.surah === s) cb.at(w.ayah, w.word - 1); } if (e.type === "checker" && (e.state === "confirmed" || e.state === "resolved")) cb.bad(list()); });
-    const mic = await TL.listen(ses); if (gone()) { mic.stop(); return "Stopped."; }
-    MIC = { mic, ses, list }; cb.msg("Listening. Recite now."); awake(true); return true;
-  } catch (e) {
-    if (e && e.reason === "denied") return "The microphone is blocked. Allow it for this site in Chrome's settings, or check the text yourself.";
-    return "The voice check could not start. Check the text yourself for now.";
-  }
+/* One recitation of ayat a..b. seen = words heard, bad = marks per word ("bad" wrong, "skip" left out), list = mistakes in plain words. */
+let TL = null, TLp = null, MIC = null, micTok = 0;
+let PH = null;                                       // the sounds of every word (from the voice engine's own reference)
+function loadVoice(msg) {
+  if (TL) return Promise.resolve(TL);
+  if (!TLp) TLp = Promise.all([import("./vendor/tilawa.js?v=" + VER), PH || fetch("data/ph.json?v=" + VER).then(r => { if (!r.ok) throw 0; return r.json(); })]).then(([m, ph]) => { PH = ph; return m.createTilawa({ telemetry: false, recordEvidence: true, onProgress: p => loadVoice.msg && loadVoice.msg(p.fraction || 0) }); }).then(t => { TL = t; if (!S.set.ready) { S.set.ready = true; save(); } return t; }).finally(() => { TLp = null; });
+  loadVoice.msg = msg; return TLp;
 }
-async function micStop(drop) { micTok++; const m = MIC; MIC = null; if (!m) return []; try { await m.mic.stop(); const l = drop ? [] : m.list(); m.ses.dispose(); return l; } catch (e) { return []; } }
+function voice(s, a, b, redraw, end) {
+  const V = { on: false, used: false, seen: {}, bad: {}, list: [], heard: 0, msg: "" };
+  let hit = new Set(), last = null, autoT = 0, me = 0, stopping = false, lostT = 0;
+  const idx = (y, k) => { let t = k; for (let i = a; i < y; i++) t += H.words(s, i).length; return t; }, flat = []; for (let i = a; i <= b; i++) H.words(s, i).forEach((_, k) => flat.push([i, k]));
+  const w = m => H.words(s, m.a)[m.k].t;
+  const say_ = m => m.c === "skip" ? (m.whole ? `Ayah ${m.a}: skipped` : `Ayah ${m.a}: skipped <span class="arn">${m.ks.map(k => H.words(s, m.a)[k].t).join(" ")}</span>`) : m.c === "stop" ? `Ayah ${m.a}: not recited to the end` : m.c === "vow" ? `Ayah ${m.a}: check the vowels of <span class="arn">${w(m)}</span>` : `Ayah ${m.a}: wrong word at <span class="arn">${w(m)}</span>`;
+  V.note = () => V.on ? `<p class="mic on"><i></i><span>${V.msg}</span></p>` : V.msg ? `<p class="mic">${V.msg}</p>${V.list.length ? `<ul class="mini slips">${V.list.slice(0, 12).map(m => `<li>${say_(m)}</li>`).join("")}</ul>` : ""}` : "";
+  const tell = m => { V.msg = m; const e = document.querySelector(".mic span"); if (e) e.textContent = m; };
+  /* second opinion: every sound that was heard is lined up with the sounds this passage should have (align.js) */
+  let exp = null; const starts = flat.map(([, k], i) => k ? -1 : i).filter(i => i >= 0);
+  let R = null;
+  function marks(ses, fin) {
+    const h = ses.evidence().flatMap(e => e.phonemes.map(p => [p.p, p.start, p.conf])); if (!fin && h.length < 8) return; exp = exp || flat.map(([y, k]) => PH[s + ":" + y][k]); R = ALIGN(exp, h, !fin, starts);
+    V.bad = {}; const out = [], skips = {}, upto = fin ? R.last : R.last - 3;                                   // while reciting, judge a word only when three more have followed
+    for (let i = 0; i <= upto; i++) { const x = R.word[i], [y, k] = flat[i], c = x.s === "ok" ? (S.set.strict && x.vow.length ? "vow" : "") : x.s; if (!c) continue; V.bad[y + ":" + k] = c; if (c === "skip") (skips[y] = skips[y] || []).push(k); else out.push({ a: y, k, c }); }
+    Object.keys(skips).forEach(y => out.push({ a: +y, k: skips[y][0], ks: skips[y], c: "skip", whole: skips[y].length === H.words(s, +y).length }));
+    V.list = out.sort((p, q) => p.a - q.a || p.k - q.k);
+  }
+  V.start = async () => {
+    hush(); me = ++micTok; const gone = () => me !== micTok; V.on = true; V.msg = "Getting ready…"; redraw(); awake(true);
+    const fail = m => { if (gone()) return; V.on = false; V.used = false; V.msg = m; redraw(); };
+    try {
+      if (!navigator.mediaDevices) return fail("This browser has no microphone access.");
+      if (!TL) { tell(S.set.ready ? "Opening the voice check…" : "First use: downloading about 50 MB…"); let top = 0; await loadVoice(f => { f = top = Math.max(top, Math.min(f, 0.99)); if (!gone() && V.on) tell(`${S.set.ready ? "Opening" : "Downloading"} the voice check: ${Math.round(f * 100)}%`); }); }
+      if (gone()) return;
+      const ses = TL.startMemorization({ surah: s, fromAyah: a, toAyah: b }, { confirm: { after: "next-word" }, pronunciation: false });
+      ses.subscribe(e => {
+        if (gone() || stopping) return;
+        if (e.type === "position") {
+          clearTimeout(lostT); if (e.state === "lost" && last) lostT = setTimeout(() => { if (!gone() && !stopping) tell("I lost you. Go back to the start of the ayah."); }, 2500);
+          const o = e.state === "locked" && e.observed && e.observed[0]; if (!o || o.word.surah !== s || o.word.ayah < a || o.word.ayah > b) return;
+          const y = o.word.ayah, k = o.word.word - 1; if (!H.words(s, y)[k]) return; const q = y + ":" + k; clearTimeout(lostT); if (/lost/.test(V.msg)) tell("Listening…");
+          hit.add(q); if (!last || idx(y, k) > idx(...last)) last = [y, k]; const n = idx(...last); let ch = false; for (let i = 0; i <= n; i++) { const f = flat[i].join(":"); if (!V.seen[f]) { V.seen[f] = 1; ch = true; } }
+          clearTimeout(autoT); if (n === flat.length - 1) autoT = setTimeout(() => { if (!gone()) V.stop(); }, 1900);      // reached the end: finish by itself
+          if (ch) { const w0 = V.list.length; marks(ses); redraw(); if (V.list.length > w0 && navigator.vibrate) navigator.vibrate(60); }
+        }
+      });
+      const mic = await TL.listen(ses); if (gone()) { mic.stop(); return; }
+      MIC = { mic, ses, stop: V.stop }; V.msg = "Listening. Recite now."; redraw();
+    } catch (e) { console.warn(e); fail(e && e.reason === "denied" ? "The microphone is blocked. Allow it for this site in Chrome's settings. You can still tap Show and check yourself." : "The voice check could not start. Check your internet, or tap Show and check yourself."); }
+  };
+  V.stop = async () => {
+    if (stopping || !V.on) return; clearTimeout(autoT); clearTimeout(lostT);
+    if (!MIC) { micTok++; V.on = false; V.msg = ""; return redraw(); }                                  // stopped while loading
+    stopping = true; const m = MIC; MIC = null; tell("Checking…");
+    try { await m.mic.stop(); marks(m.ses, true); m.ses.dispose(); } catch (e) { console.warn(e); }
+    if (me !== micTok) return; V.on = false; V.used = true; const okN = R ? R.word.filter(x => x.s === "ok").length : 0; V.heard = R && okN >= Math.max(1, 0.4 * (R.last + 1)) ? okN : 0;
+    if (!V.heard) { V.used = false; V.bad = {}; V.list = []; V.msg = "I could not follow your voice. Try again closer to the phone, or tap Show."; }
+    else {
+      const n = R.last, last = flat[n]; if (flat.length - 1 - n >= (flat.length > 4 ? 2 : 1)) { for (let y = last[1] < H.words(s, last[0]).length - 2 ? last[0] : last[0] + 1; y <= b; y++) if (!V.list.some(q => q.a === y && q.whole)) V.list.push({ a: y, k: 0, c: "stop" }); for (let i = n + 1; i < flat.length; i++) V.bad[flat[i].join(":")] = "skip"; }
+      const sl = V.list.filter(q => q.c !== "vow").length, vo = V.list.length - sl; V.msg = sl ? `${pl(sl, "slip")} found${vo ? ", and vowels to check" : ""}` : vo ? "No wrong words. Check these vowels." : "No slips heard.";
+    }
+    end(); redraw();
+  };
+  return V;
+}
+async function micStop() { micTok++; const m = MIC; MIC = null; if (m) try { await m.mic.stop(); m.ses.dispose(); } catch (e) {} }
 
 /* ================= Practice ================= */
 function tPractice() {
   const n = H.count(S), wk = Object.keys(S.weak).length;
   return `<header class="hd"><div><h1>Practice</h1><p>Short extras for what you already know.</p></div></header>
-  <section class="card"><h2>Start anywhere</h2><p>Hear one ayah from the middle, then carry on from memory.</p><button class="big" data-act="any" ${n < 2 ? "disabled" : ""}>Start</button></section>
+  <section class="card"><h2>Start anywhere</h2><p>You get one ayah from the middle. Carry on from memory.</p><button class="big" data-act="any" ${n < 2 ? "disabled" : ""}>Start</button></section>
   <section class="card"><h2>Similar verses</h2><p>Many ayat in this juz open with the same words. Pick how the ayah goes on in its own surah.</p><div class="row"><button class="big" data-act="sim">Quiz me</button><button class="ghost" data-act="simlist">See them side by side</button></div>${S.sim.n ? `<p class="fine">${S.sim.ok} of ${S.sim.n} right so far.</p>` : ""}</section>
   <section class="card"><h2>Weak spots</h2><p>${wk ? `${ayt(wk)} you missed lately. Each one leaves this list as you recite it correctly.` : "Ayat you miss in a review collect here."}</p><button class="big" data-act="weak" ${wk ? "" : "disabled"}>Work on them</button></section>
   ${n < 2 ? `<p class="fine mid">Learn or mark some ayat first, and these open up.</p>` : ""}`;
@@ -322,20 +368,20 @@ function tPractice() {
 function anywhere() {
   const pool = []; S.ch.forEach(c => { for (let i = c.a; i <= c.b; i++) if (i < H.len(c.s) && H.chunkOf(S, c.s, i + 1)) pool.push([c.s, i]); });
   if (!pool.length) return toast("Mark or learn two ayat in a row first.");
-  let q, R, n = 0, ok = 0; const next = () => { hush(); micStop(true); let k, t = 0; do { k = pool[Math.floor(Math.random() * pool.length)]; } while (q && pool.length > 1 && k[0] === q.s && k[1] === q.i && t++ < 9); const [s, i] = k; let e = i + 1; while (e < i + 3 && e < H.len(s) && H.chunkOf(S, s, e + 1)) e++; q = { s, i, e }; R = recall({ s, a: i + 1, b: e, cue: true }); };
-  const v = { draw() { app.className = "ses"; app.innerHTML = top_("Start anywhere", n ? `${ok} of ${n} right` : "Carry on from this ayah") + `<div class="one">${quran(verse(q.s, q.i), "lg")}<p class="mid"><button class="link" data-act="a-hear">${IC.play}Hear it</button></p></div><p class="how">Now recite the next ${q.e - q.i > 1 ? `${q.e - q.i} ayat` : "ayah"}.</p>` + R.html() + `<div class="stick">${R.foot()}</div>`; },
-    act: { "a-hear": async () => { if (await say(q.s, q.i, ".one") === "fail") noSound(); }, "r-save": () => { const m = R.missed(); n++; if (!m.length) ok++; m.forEach(a => { const k = q.s + ":" + a; S.weak[k] = Math.min(9, (S.weak[k] || 0) + 1); }); const d = S.days[today] = S.days[today] || { n: 0, r: 0, p: [] }; d.r += q.e - q.i; save(); if (m.length) toast(`From ${name(q.s)}. Added to your weak spots.`); else toast(`Right. ${name(q.s)}, ayah ${q.i + 1}.`); next(); v.draw(); scrollTo(0, 0); v.act["a-hear"](); } } };
+  let q, R, n = 0, ok = 0; const next = () => { hush(); micStop(); let k, t = 0; do { k = pool[Math.floor(Math.random() * pool.length)]; } while (q && pool.length > 1 && k[0] === q.s && k[1] === q.i && t++ < 9); const [s, i] = k; let e = i + 1; while (e < i + 3 && e < H.len(s) && H.chunkOf(S, s, e + 1)) e++; q = { s, i, e }; R = recall({ s, a: i + 1, b: e, cue: true }); };
+  const v = { draw() { app.className = "ses"; app.innerHTML = top_("Start anywhere", n ? `${ok} of ${n} right` : "Carry on from this ayah") + `<div class="one">${quran(verse(q.s, q.i), "lg")}${S.set.sound ? `<p class="mid"><button class="link" data-act="a-hear">${IC.play}Hear it</button></p>` : ""}</div><p class="how">Now recite the next ${q.e - q.i > 1 ? `${q.e - q.i} ayat` : "ayah"}.</p>` + R.html() + `<div class="stick">${R.foot()}</div>`; },
+    act: { "a-hear": async () => { if (S.set.sound && await say(q.s, q.i, ".one") === "fail") noSound(); }, "r-save": () => { const m = R.missed(); n++; if (!m.length) ok++; m.forEach(a => { const k = q.s + ":" + a; S.weak[k] = Math.min(9, (S.weak[k] || 0) + 1); }); const d = S.days[today] = S.days[today] || { n: 0, r: 0, p: [] }; d.r += q.e - q.i; save(); if (m.length) toast(`From ${name(q.s)}. Added to your weak spots.`); else toast(`Right. ${name(q.s)}, ayah ${q.i + 1}.`); next(); v.draw(); scrollTo(0, 0); v.act["a-hear"](); } } };
   next(); open(v); v.act["a-hear"]();
 }
 function similar() {
   const G = H.groups(), kn = ([s, a]) => !!H.chunkOf(S, s, a); let pool = []; G.forEach(g => g.l.forEach((x, i) => { if (kn(x)) pool.push([g, i]); })); const mine = pool.length >= 3; if (!mine) { pool = []; G.forEach(g => g.l.forEach((x, i) => pool.push([g, i]))); }
   let bag = [], q, pick = -1, n = 0, ok = 0; const next = () => { do { if (!bag.length) bag = H.shuffle(pool, Math.random); const [g, i] = bag.pop(); q = H.question(g, i, Math.random); } while (!q); pick = -1; };
-  const v = { draw() { app.className = "ses"; const x = H.surah(q.s); app.innerHTML = top_("Similar verses", n ? `${ok} of ${n} right` : mine ? "From the ayat you know" : "From the whole juz") + `<p class="how">In <b>${x.en}</b> <span class="arn">${x.ar}</span>, ${q.mode === "after" ? `what comes after ayah ${q.a}?` : `how does ayah ${q.a} go on?`}</p>${q.a > 1 && q.mode === "rest" ? quran(verse(q.s, q.a - 1), "before") : ""}${quran(q.open + (q.mode === "rest" ? " …" : ""), "lg")}<div class="choices">${q.opts.map((o, i) => `<button data-act="s-pick" data-i="${i}" ${pick >= 0 ? "disabled" : ""} class="${pick >= 0 ? (i === q.right ? "yes" : i === pick ? "no" : "") : ""}">${quran(o)}</button>`).join("")}</div><div class="stick">${pick >= 0 ? `<button class="ghost" data-act="s-hear">${IC.play}Hear it</button><button class="big" data-act="s-next">Next</button>` : `<button class="ghost wide" data-act="close">Finish</button>`}</div>`; },
+  const v = { draw() { app.className = "ses"; const x = H.surah(q.s); app.innerHTML = top_("Similar verses", n ? `${ok} of ${n} right` : mine ? "From the ayat you know" : "From the whole juz") + `<p class="how">In <b>${x.en}</b> <span class="arn">${x.ar}</span>, ${q.mode === "after" ? `what comes after ayah ${q.a}?` : `how does ayah ${q.a} go on?`}</p>${q.a > 1 && q.mode === "rest" ? quran(verse(q.s, q.a - 1), "before") : ""}${quran(q.open + (q.mode === "rest" ? " …" : ""), "lg")}<div class="choices">${q.opts.map((o, i) => `<button data-act="s-pick" data-i="${i}" ${pick >= 0 ? "disabled" : ""} class="${pick >= 0 ? (i === q.right ? "yes" : i === pick ? "no" : "") : ""}">${quran(o)}</button>`).join("")}</div><div class="stick">${pick >= 0 ? `${S.set.sound ? `<button class="ghost" data-act="s-hear">${IC.play}Hear it</button>` : ""}<button class="big" data-act="s-next">Next</button>` : `<button class="ghost wide" data-act="close">Finish</button>`}</div>`; },
     act: { "s-pick": e => { pick = +e.dataset.i; n++; S.sim.n++; if (pick === q.right) { ok++; S.sim.ok++; } save(); v.draw(); }, "s-next": () => { hush(); next(); v.draw(); scrollTo(0, 0); }, "s-hear": () => sayRun(q.s, q.a, Math.min(H.len(q.s), q.mode === "after" ? q.a + 1 : q.a), null) } };
   next(); open(v);
 }
 function simList() {
-  const v = { draw() { app.className = "surah"; app.innerHTML = top_("Side by side", "Ayat that open the same way") + H.groups().map(g => `<section class="card grp">${quran(g.p + " …", "gh")}${g.l.map(([s, a]) => { const k = g.p.split(" ").length; return `<button class="gl" data-act="g-hear" data-s="${s}" data-a="${a}"><small>${name(s)} ${a}</small>${quran(verse(s, a, { cls: i => i < k ? "same" : "" }))}</button>`; }).join("")}</section>`).join(""); }, act: { "g-hear": async e => { if (await say(+e.dataset.s, +e.dataset.a, null) === "fail") noSound(); } } }; open(v);
+  const v = { draw() { app.className = "surah"; app.innerHTML = top_("Side by side", "Ayat that open the same way") + H.groups().map(g => `<section class="card grp">${quran(g.p + " …", "gh")}${g.l.map(([s, a]) => { const k = g.p.split(" ").length; return `<button class="gl" data-act="g-hear" data-s="${s}" data-a="${a}"><small>${name(s)} ${a}</small>${quran(verse(s, a, { cls: i => i < k ? "same" : "" }))}</button>`; }).join("")}</section>`).join(""); }, act: { "g-hear": async e => { if (S.set.sound && await say(+e.dataset.s, +e.dataset.a, null) === "fail") noSound(); } } }; open(v);
 }
 function weakRun() {
   const l = Object.keys(S.weak).map(k => k.split(":").map(Number)).filter(([s, a]) => H.chunkOf(S, s, a)).sort((x, y) => S.weak[y.join(":")] - S.weak[x.join(":")]).slice(0, 6); if (!l.length) { S.weak = {}; save(); return draw(); }
@@ -349,11 +395,11 @@ function tMore() {
   const o = S.set, sel = (k, l) => `<select data-set="${k}" id="s-${k}">${l.map(([v, t]) => `<option value="${v}" ${String(o[k]) === String(v) ? "selected" : ""}>${t}</option>`).join("")}</select>`, row = (k, t, l) => `<div class="set"><label for="s-${k}">${t}</label>${sel(k, l)}</div>`, sw = (k, t, d) => `<button class="set sw" data-act="toggle" data-k="${k}" role="switch" aria-checked="${o[k]}"><span>${t}${d ? `<small>${d}</small>` : ""}</span><i></i></button>`;
   return `<header class="hd"><div><h1>Settings</h1></div></header>
   <section class="card"><h2>Each night</h2>${sizes()}${row("order", "Start from", [["short", "The short surahs"], ["long", "An-Naba"]])}</section>
-  <section class="card"><h2>Reciter</h2>${row("rec", "Voice", Object.entries(RECS).map(([k, r]) => [k, r.name]))}${row("rate", "Speed", [[1, "Normal"], [0.8, "Slower"]])}${row("rep", "Repeats per ayah", [1, 2, 3, 4, 5, 7].map(n => [n, n]))}${sw("turn", "Pause for my turn", "Leaves time to say the ayah after the reciter")}<button class="ghost wide" data-act="keep">Keep the next portions' sound on this phone</button></section>
+  <section class="card"><h2>Voice check</h2>${sw("voice", "Recite to the microphone", "Follows you and marks slips")}${o.voice ? sw("strict", "Check vowels too", "Shown as a hint, not counted as a miss") : ""}<details><summary>What it can and cannot catch</summary><p><b>Usually catches:</b> a skipped ayah, a skipped word, a wrong word, and stopping early. A very short word such as min can slip by.</p><p><b>Catches as a hint:</b> a wrong vowel, most of all at the end of a word. If you stop on the word, its last vowel is not checked.</p><p><b>Does not check:</b> tajweed, such as ghunna, madd and qalqala, or two letters that sound close, such as seen and sad.</p><p>Tested on recordings of three reciters with mistakes cut into them, it found all 30 skipped ayat, all 30 skipped words and 29 of 30 changed words, and wrongly marked 1 of 90 correct recitations. Those are clear, professional voices. Expect it to do less well with a quiet voice, a noisy room or fast recitation, and do not take a clean result as proof.</p></details><p class="fine">It runs on your phone and never saves or sends your voice. The first use downloads about 50 MB.</p></section>
+  <section class="card"><h2>Practice</h2>${row("rep", "Read aloud, times per ayah", [1, 2, 3, 4, 5, 7].map(n => [n, n]))}${sw("sound", "Play the reciter", "Adds listening to the sessions")}${o.sound ? row("rec", "Reciter", Object.entries(RECS).map(([k, r]) => [k, r.name])) + row("rate", "Speed", [[1, "Normal"], [0.8, "Slower"]]) + sw("turn", "Pause for my turn", "Leaves time to say the ayah after the reciter") + `<button class="ghost wide" data-act="keep">Keep the next portions' sound on this phone</button>` : ""}</section>
   <section class="card"><h2>Text</h2>${row("mean", "Under each ayah", [["words", "Meanings of hard words"], ["full", "Tafsir al-Muyassar"], ["off", "Nothing"]])}<div class="set"><label for="s-font">Quran text size</label><input id="s-font" type="range" min="22" max="46" value="${o.font}" data-set="font"></div>${quran(verse(97, 1), "sample")}${row("theme", "Colors", [["auto", "Same as phone"], ["light", "Light"], ["dark", "Dark"]])}</section>
-  <section class="card"><h2>Voice check</h2>${sw("voice", "Offer the voice check", "Follows your recitation and marks slips")}<p class="fine">It runs on your phone and never saves or sends your voice. The first use downloads about 50 MB. In its makers' test with learners it caught 42 of 70 mistakes and wrongly flagged 2 of 318 correct clips, so your own check stays the main one.</p></section>
   <section class="card"><h2>Your progress file</h2><p>Progress lives on this phone only. Save a file now and then, or to move to another phone.</p><div class="row"><button class="ghost" data-act="backup">Save a backup</button><button class="ghost" data-act="restore">Restore</button></div></section>
-  <section class="card"><h2>How it works</h2><details><summary>The daily rhythm</summary><p>In the evening you learn one portion: listen, repeat aloud, recite with words hidden, then join each ayah to the one before. In the morning you recite it before seeing it. After that it comes back at 3, 7, 14 and 30 days, then every month. A missed ayah is practised right away and comes back the next day.</p></details><details><summary>Why it is built this way</summary><p>Recalling from memory, spacing the reviews, and saying the words aloud each helped memory in studies. The sources are in the research document you received with the app.</p></details><details><summary>Tips</summary><p>Use one mushaf and one reciter. Recite to a teacher when you can: the app cannot correct your tajweed. Use your new ayat in prayer the same day.</p></details></section>
+  <section class="card"><h2>How it works</h2><details><summary>The daily rhythm</summary><p>In the evening you learn one portion: read it, read it aloud, recite with words hidden, then join each ayah to the one before. In the morning you recite it before seeing it. After that it comes back at 3, 7, 14 and 30 days, then every month. A missed ayah is practised right away and comes back the next day.</p></details><details><summary>Why it is built this way</summary><p>Recalling from memory, spacing the reviews, and saying the words aloud each helped memory in studies. The sources are in the research document you received with the app.</p></details><details><summary>Tips</summary><p>Recite to a teacher when you can: the app cannot correct your tajweed. Use your new ayat in prayer the same day.</p></details></section>
   <section class="card"><h2>Sources</h2><p class="fine">Quran text: <a href="https://tanzil.net">Tanzil Project</a>, Uthmani, copied without changes and compared with a second published copy. Hard words: As-Siraj fi Bayan Gharib al-Quran, from <a href="https://quranenc.com">QuranEnc</a>. Tafsir al-Muyassar: King Fahd Complex, from <a href="https://github.com/spa5k/tafsir_api">tafsir_api</a>. Recitations: <a href="https://everyayah.com">EveryAyah</a>. Word timings: <a href="https://github.com/muslimappuz/quran-word-timings">Quran Word Timings</a>, CC BY 4.0, matched to the Uthmani words. Voice check: <a href="https://github.com/yazinsai/tilawa">Tilawa</a>. Reading: Hafs from Asim.</p><button class="link danger" data-act="reset">Erase everything and start over</button><p class="fine">Version ${VER}</p></section><input type="file" id="file" accept=".json,application/json" hidden>`;
 }
 function backup() { const b = new Blob([JSON.stringify({ app: APP, v: 1, state: S })], { type: "application/json" }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `hifz-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast("Backup saved to your downloads."); }
@@ -368,21 +414,20 @@ async function keep() {
 const ACT = {
   tab: e => { tab = e.dataset.k; hush(); draw(); scrollTo(0, 0); }, close: () => close(),
   set: e => { const k = e.dataset.k, v = e.dataset.v; S.set[k] = k === "size" ? +v : v; S.adj = null; save(); draw(); },
-  toggle: e => { S.set[e.dataset.k] = !S.set[e.dataset.k]; save(); draw(); },
-  "su-next": () => { SU.p = 1; draw(); scrollTo(0, 0); }, "su-back": () => { SU.p = 0; draw(); }, "su-pick": e => { const s = e.dataset.s, n = ((SU.k[s] || 0) + 1) % 3; if (n) SU.k[s] = n; else delete SU.k[s]; const y = scrollY; draw(); scrollTo(0, y); },
-  "su-done": () => { Object.entries(SU.k).sort((a, b) => b[0] - a[0]).forEach(([s, r]) => H.markKnown(S, +s, 1, H.len(+s), r === 2, today)); S.setup = true; tab = "today"; save(); draw(); scrollTo(0, 0); try { navigator.storage.persist(); } catch (e) {} },
+  toggle: e => { S.set[e.dataset.k] = !S.set[e.dataset.k]; save(); const y = scrollY; draw(); scrollTo(0, y); },
+  "su-done": () => { S.setup = true; tab = "today"; save(); draw(); scrollTo(0, 0); try { navigator.storage.persist(); } catch (e) {} },
   learn: () => S.cur ? ask("Leave the unfinished session?", title(S.cur) + " is not finished.", "Start the new one", startLearn) : startLearn(),
   resume: () => session(), dropcur: () => { S.cur = null; save(); draw(); },
   rev: e => { const l = H.dueList(S, today).filter(x => (e.dataset.k === "m") === x.morning), f = () => startReview(l); S.cur ? ask("Leave the unfinished session?", title(S.cur) + " is not finished.", "Start the review", f) : f(); },
   adj: e => { const p = H.nextPortion(S, today); S.adj = { d: today, s: p.s, a: p.a, b: p.b + +e.dataset.d }; save(); const y = scrollY; draw(); scrollTo(0, y); },
   over: () => { S.over = true; draw(); }, pray: e => { const d = S.days[today] = S.days[today] || { n: 0, r: 0, p: [] }, k = e.dataset.k, i = d.p.indexOf(k); i < 0 ? d.p.push(k) : d.p.splice(i, 1); save(); const y = scrollY; draw(); scrollTo(0, y); },
   surah: e => surahView(+e.dataset.s), any: () => S.cur ? toast("Finish or discard your open session first.") : anywhere(), sim: similar, simlist: simList, weak: () => S.cur ? toast("Finish or discard your open session first.") : weakRun(),
-  backup, restore, keep, reset: () => ask("Erase everything?", "All progress on this phone is deleted. Save a backup first if you may want it back.", "Erase", () => { S = H.fresh(); SU = { p: 0, k: {} }; save(); draw(); scrollTo(0, 0); })
+  backup, restore, keep, reset: () => ask("Erase everything?", "All progress on this phone is deleted. Save a backup first if you may want it back.", "Erase", () => { S = H.fresh(); save(); draw(); scrollTo(0, 0); })
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled || !b.dataset.act) return; const k = b.dataset.act; const f = view && view.act && view.act[k] || REC && view && REC.act[k] || ACT[k]; if (f) f(b); });
 document.addEventListener("input", e => { if (e.target.dataset.set === "font") { S.set.font = +e.target.value; document.documentElement.style.setProperty("--qs", S.set.font + "px"); } });
 document.addEventListener("change", e => { const k = e.target.dataset.set; if (!k) return; const v = e.target.value; S.set[k] = ["rate", "rep", "font"].includes(k) ? +v : v; if (k === "order") S.adj = null; save(); if (k === "theme") draw(); });
-document.addEventListener("visibilitychange", () => { if (document.hidden) { if (MIC) { const R = REC; if (R && R.act["r-micstop"]) R.act["r-micstop"](); } } else if (S) { lock = null; if (H.dayNum(Date.now()) !== today && !view) draw(); } });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { if (MIC) MIC.stop(); } else if (S) { lock = null; if (H.dayNum(Date.now()) !== today && !view) draw(); } });
 
 /* ================= start ================= */
 (async () => {

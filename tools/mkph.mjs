@@ -1,0 +1,3 @@
+import {loadReferenceIndex} from "@tilawa/core";import fs from 'fs';const R=loadReferenceIndex(JSON.parse(fs.readFileSync('/tmp/p/_tilawa_core/package/assets/ref-v6-45.json')));
+const o={};R.words.forEach((w,i)=>{if(w.surah<78)return;const k=w.surah+':'+w.ayah;(o[k]=o[k]||[]).push([R.phonemes.slice(w.start,w.end),...new Set([...(R.wordForms?.[i]||[]),...(R.waqfForms?.[i]||[])])].filter((x,z,a)=>a.indexOf(x)===z))});
+fs.writeFileSync('/root/quran/app/data/ph.json',JSON.stringify(o));console.log(Object.keys(o).length,JSON.stringify(o['112:4']),JSON.stringify(o['112:3']),JSON.stringify(o['97:3']),R.baseFold,[...R.tokens].join(' '));
